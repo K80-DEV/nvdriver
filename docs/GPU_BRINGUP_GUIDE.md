@@ -283,6 +283,10 @@ if ! timeout 15 bash -euo pipefail -c '
   done
 ' _ "$SESSION" "$INFO"; then
   echo "STOP: Stage 3b checks failed or did not complete within the timeout; inspect dmesg and report." >&2
+  # A failed check exits before the unbind/rmmod below, and closing fd 9 does not
+  # stop the runtime worker: the module stays loaded and this GPU stays bound, so a
+  # plain re-run would fail at insmod. After reading dmesg, clean up from a root shell:
+  echo "  echo $BDF | tee /sys/bus/pci/drivers/nvidia_rs/unbind >/dev/null; rmmod nvidia_rs" >&2
   exit 1
 fi
 
