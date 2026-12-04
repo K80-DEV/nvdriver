@@ -215,23 +215,55 @@ sudo rmmod nvidia_rs
 
 ### Stage 3b — Persistent Runtime Engines (Only After `bringup=0..9` All Succeed)
 
+Run this stage in a root shell — `sudo bash`, which keeps your working directory
+(`sudo -i` also works but drops you in /root, and every path below is relative to the repo):
+the GPU device node is mode 0600
+(`kernel-open/nvidia/gpu_owner.c:1009`) and the fd that keeps the runtime alive must live
+in the same shell that runs checks 2-3 — a `sudo sh -c 'exec 9<…'` child would exit and
+close it, parking the engines before anything is measured.
+
 ```bash
-set -eu
 BDF=0000:01:00.0
 
-sudo insmod kernel-open/nvidia_rs.ko \
+insmod kernel-open/nvidia_rs.ko \
   "pci_target=$BDF" \
   driver_version=580.178.04 \
   runtime_engines=1
 
-# Test NVML and CUDA with short timeouts (treat any timeout or nonzero status as a stop signal)
-timeout 15 nvidia-smi
-timeout 15 python3 -c 'import ctypes, sys; cu=ctypes.CDLL("libcuda.so.1"); rc=cu.cuInit(0); print("cuInit:", rc); sys.exit(0 if rc == 0 else 1)'
+# PASS CONDITIONS for Stage 3b — all four must hold before advancing.
+# Do NOT verify with `nvidia-smi` or `cuInit(0)`: this driver publishes no
+# stock `/dev/nvidiactl`/`/dev/nvidia0` ABI (its device nodes are
+# nvidia-rs-<bdf> / nvidia-rs-rmapi-ctl / -gpu<N> / -uvm, plus an
+# nvidia-caps region and a 0600 diagnostic node nvidia-rsctl), so both
+# tools fail on a healthy bring-up and their exit status carries no signal.
 
-# Clean unload
-echo "$BDF" | sudo tee /sys/bus/pci/drivers/nvidia_rs/unbind >/dev/null
-sudo rmmod nvidia_rs
+GPU_NODE="/dev/nvidia-rs-$BDF"   # kernel names it from dev_name(): colons kept
+
+# Checks 1-3: fd 9 in THIS shell holds the GPU node open for their duration
+# (bring-up completes on first open; the runtime parks when the LAST fd closes — so hold it).
+[ -r "$GPU_NODE" ] || { echo "cannot read $GPU_NODE (node is mode 0600 — run this stage as root). ls -l /dev/nvidia*:"; ls -l /dev/nvidia*; exit 1; }
+exec 9<"$GPU_NODE"
+
+# 1) the GPU node opened cleanly (we are past `exec 9<`), and its proc page is populated:
+grep -q . "/proc/driver/nvidia/gpus/$BDF/information" || { echo "empty/missing information"; exit 1; }
+cat "/proc/driver/nvidia/gpus/$BDF/information"
+
+# 2) session nodes open WHILE that fd is still held:
+shopt -s nullglob
+for node in /dev/nvidia-rs-rmapi-gpu* /dev/nvidia-rs-rmapi-ctl /dev/nvidia-rs-uvm; do true <"$node"; done
+
+exec 9<&-   # release; engines park when the last fd closes
+
+# Clean unload — keep this: it was already correct
+echo "$BDF" | tee /sys/bus/pci/drivers/nvidia_rs/unbind >/dev/null
+rmmod nvidia_rs
 ```
+
+> **Do not add a stage number to this invocation.** With an explicit `bringup=N` where
+> N > 0, `resolve_bringup_mode()` (`src/nvidia/kernel/adapter_start.rs`) silently forces
+> runtime engines OFF regardless of the `runtime_engines=1` parameter — diagnostic staging
+> always takes precedence over runtime mode. Stage 3b is passed with **no** `bringup=` at all;
+> a well-meant `bringup=9` here turns this check into a staging run with no runtime to verify.
 
 ### Decoding Common `bringup note` & RM Control Logs
 - `4c470001`..`4c470004`: Legacy Maxwell/Pascal pre-GSP bring-up stage milestones (firmware pack, ACR, FECS golden context size, runtime active).
