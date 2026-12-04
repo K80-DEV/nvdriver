@@ -219,8 +219,9 @@ Run this stage in a root shell — `sudo bash`, which keeps your working directo
 (`sudo -i` also works but drops you in /root, and every path below is relative to the repo):
 the GPU device node is mode 0600
 (`kernel-open/nvidia/gpu_owner.c:1023`) and the fd that keeps the runtime alive must live
-in the same shell that runs checks 2-3 — a `sudo sh -c 'exec 9<…'` child would exit and
-close it, parking the engines before anything is measured.
+in the same **process** that runs checks 2-4. A separate `sudo sh -c 'exec 9<…'` exits
+immediately and closes it, parking the engines before anything is measured — which is why
+the block below opens the node and runs the checks inside one timed helper that holds the fd.
 
 ```bash
 # Strict mode: a failed insmod, a missing node, or a failed unbind must stop
@@ -242,21 +243,40 @@ insmod kernel-open/nvidia_rs.ko \
 # tools fail on a healthy bring-up and their exit status carries no signal.
 
 GPU_NODE="/dev/nvidia-rs-$BDF"   # kernel names it from dev_name(): colons kept
-
-# Checks 1-3: fd 9 in THIS shell holds the GPU node open for their duration
-# (bring-up completes on first open; the runtime parks when the LAST fd closes — so hold it).
+INFO="/proc/driver/nvidia/gpus/$BDF/information"
 [ -r "$GPU_NODE" ] || { echo "cannot read $GPU_NODE (node is mode 0600 — run this stage as root). ls -l /dev/nvidia*:"; ls -l /dev/nvidia*; exit 1; }
-exec 9<"$GPU_NODE"
 
-# 1) the GPU node opened cleanly (we are past `exec 9<`), and its proc page is populated:
-grep -q . "/proc/driver/nvidia/gpus/$BDF/information" || { echo "empty/missing information"; exit 1; }
-cat "/proc/driver/nvidia/gpus/$BDF/information"
+# The open and checks 1-4 run in ONE timed helper. The fd must live in the same
+# process that runs the checks, and a stalled first open must not leave a root
+# shell sitting in it. `timeout` bounds interruptible stalls only: a process
+# blocked in an uninterruptible kernel wait (D state) is not woken by a signal,
+# so a timeout here is a stop signal, not a rescue.
+if ! timeout 15 bash -euo pipefail -c '
+  GPU_NODE=$1; INFO=$2
+  exec 9<"$GPU_NODE"                       # 1) first open: bring-up completes here
 
-# 2) session nodes open WHILE that fd is still held:
-shopt -s nullglob
-for node in /dev/nvidia-rs-rmapi-gpu* /dev/nvidia-rs-rmapi-ctl /dev/nvidia-rs-uvm; do true <"$node"; done
+  grep -q . "$INFO"                        # 2) the GPU proc page is populated
+  cat "$INFO"
 
-exec 9<&-   # release; engines park when the last fd closes
+  # 3) resolve the target GPU minor from its own proc page and require exactly
+  #    that session node. A wildcard passes when no session node exists at all
+  #    (nullglob removes the pattern) or when the node belongs to another GPU.
+  MINOR=$(sed -n "s/^Device Minor:[[:space:]]*\([0-9]\+\)$/\1/p" "$INFO")
+  [ -n "$MINOR" ] || { echo "no readable Device Minor in $INFO" >&2; exit 1; }
+  SESSION="/dev/nvidia-rs-rmapi-gpu$MINOR"
+  [ -e "$SESSION" ] || { echo "missing $SESSION for this GPU" >&2; ls -l /dev/nvidia-rs-* >&2; exit 1; }
+
+  # 4) every session node opens WHILE fd 9 is held
+  for node in "$SESSION" /dev/nvidia-rs-rmapi-ctl /dev/nvidia-rs-uvm; do
+    true <"$node"
+  done
+' _ "$GPU_NODE" "$INFO"; then
+  echo "STOP: Stage 3b checks failed or did not complete within the timeout; inspect dmesg and report." >&2
+  exit 1
+fi
+
+# The helper has exited, so fd 9 is closed and the runtime is parked again —
+# which is what makes the unload below clean.
 
 # Clean unload — keep this: it was already correct
 echo "$BDF" | tee /sys/bus/pci/drivers/nvidia_rs/unbind >/dev/null
