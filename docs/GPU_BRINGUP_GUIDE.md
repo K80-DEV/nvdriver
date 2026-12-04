@@ -217,11 +217,15 @@ sudo rmmod nvidia_rs
 
 Run this stage in a root shell — `sudo bash`, which keeps your working directory
 (`sudo -i` also works but drops you in /root, and every path below is relative to the repo):
-the GPU device node is mode 0600
-(`kernel-open/nvidia/gpu_owner.c:1023`) and the fd that keeps the runtime alive must live
-in the same **process** that runs checks 2-4. A separate `sudo sh -c 'exec 9<…'` exits
-immediately and closes it, parking the engines before anything is measured — which is why
-the block below opens the node and runs the checks inside one timed helper that holds the fd.
+the module operations need root. The block keeps the fd that starts the runtime worker open in
+the same **process** that runs the checks, so the session cannot be closed out from under them.
+That fd is the **RMAPI GPU session node** (`/dev/nvidia-rs-rmapi-gpu<minor>`), not the direct
+GPU node: the direct node's open runs the first-open path under `misc_mtx` with no runtime
+worker, and its park wait returns immediately (`kernel-open/nvidia/gpu_owner.c:550`,
+`nv_rs_runtime_park_wait`), so it tears the engines down again before the open returns. The
+block below resolves this GPU's minor from its own proc page (created at probe,
+`rmapi_node.c:4395`) and opens the session node first; that open starts the runtime worker,
+which parks with the engines live.
 
 ```bash
 # Strict mode: a failed insmod, a missing node, or a failed unbind must stop
@@ -242,41 +246,51 @@ insmod kernel-open/nvidia_rs.ko \
 # nvidia-caps region and a 0600 diagnostic node nvidia-rsctl), so both
 # tools fail on a healthy bring-up and their exit status carries no signal.
 
-GPU_NODE="/dev/nvidia-rs-$BDF"   # kernel names it from dev_name(): colons kept
 INFO="/proc/driver/nvidia/gpus/$BDF/information"
-[ -r "$GPU_NODE" ] || { echo "cannot read $GPU_NODE (node is mode 0600 — run this stage as root). ls -l /dev/nvidia*:"; ls -l /dev/nvidia*; exit 1; }
+[ -r "$INFO" ] || { echo "cannot read $INFO"; exit 1; }
+# Resolve the target minor before any open; the proc page is created at probe
+# (`rmapi_node.c:4395`). Do NOT open the direct GPU node here: its first-open
+# path has no runtime worker and tears the engines down before the open returns.
+MINOR=$(sed -n 's/^Device Minor:[[:space:]]*\([0-9]\+\)$/\1/p' "$INFO")
+[ -n "$MINOR" ] || { echo "no readable Device Minor in $INFO" >&2; exit 1; }
+SESSION="/dev/nvidia-rs-rmapi-gpu$MINOR"
+[ -e "$SESSION" ] || { echo "missing $SESSION for this GPU" >&2; ls -l /dev/nvidia-rs-* >&2 || true; exit 1; }
 
-# The open and checks 1-4 run in ONE timed helper. The fd must live in the same
+# The session open and checks 1-4 run in ONE timed helper. The fd must live in the
 # process that runs the checks, and a stalled first open must not leave a root
 # shell sitting in it. `timeout` bounds interruptible stalls only: a process
 # blocked in an uninterruptible kernel wait (D state) is not woken by a signal,
-# so a timeout here is a stop signal, not a rescue.
+# so a timeout here is a stop signal, not a rescue. Closing the fd later does
+# not stop the runtime worker; a stop request does (see the note below).
 if ! timeout 15 bash -euo pipefail -c '
-  GPU_NODE=$1; INFO=$2
-  exec 9<"$GPU_NODE"                       # 1) first open: bring-up completes here
+  SESSION=$1; INFO=$2
+  exec 9<"$SESSION"                        # 1) session open: the runtime worker starts and parks
 
   grep -q . "$INFO"                        # 2) the GPU proc page is populated
   cat "$INFO"
 
-  # 3) resolve the target GPU minor from its own proc page and require exactly
-  #    that session node. A wildcard passes when no session node exists at all
-  #    (nullglob removes the pattern) or when the node belongs to another GPU.
+  # 3) the node held on fd 9 belongs to this GPU: the minor the proc page
+  #    names now must match the one resolved before the open. A wildcard would
+  #    pass when no session node exists at all (nullglob removes the pattern) or
+  #    when the node belongs to another GPU.
   MINOR=$(sed -n "s/^Device Minor:[[:space:]]*\([0-9]\+\)$/\1/p" "$INFO")
   [ -n "$MINOR" ] || { echo "no readable Device Minor in $INFO" >&2; exit 1; }
-  SESSION="/dev/nvidia-rs-rmapi-gpu$MINOR"
-  [ -e "$SESSION" ] || { echo "missing $SESSION for this GPU" >&2; ls -l /dev/nvidia-rs-* >&2; exit 1; }
+  [ "$SESSION" = "/dev/nvidia-rs-rmapi-gpu$MINOR" ] || { echo "held $SESSION but proc page names minor $MINOR" >&2; exit 1; }
 
-  # 4) every session node opens WHILE fd 9 is held
-  for node in "$SESSION" /dev/nvidia-rs-rmapi-ctl /dev/nvidia-rs-uvm; do
+  # 4) the control and UVM nodes open WHILE the session fd is held
+  for node in /dev/nvidia-rs-rmapi-ctl /dev/nvidia-rs-uvm; do
     true <"$node"
   done
-' _ "$GPU_NODE" "$INFO"; then
+' _ "$SESSION" "$INFO"; then
   echo "STOP: Stage 3b checks failed or did not complete within the timeout; inspect dmesg and report." >&2
   exit 1
 fi
 
-# The helper has exited, so fd 9 is closed and the runtime is parked again —
-# which is what makes the unload below clean.
+# The helper has exited and fd 9 is closed. Closing the session fd does not stop
+# the runtime worker: it stays parked with the engines live until a stop request.
+# The unbind below is that stop request (`nv_rs_rmapi_node_gpu_remove` ->
+# `nv_rs_gpu_owner_runtime_stop`, `rmapi_node.c:4573`), and it is what makes the
+# unload clean.
 
 # Clean unload — keep this: it was already correct
 echo "$BDF" | tee /sys/bus/pci/drivers/nvidia_rs/unbind >/dev/null
