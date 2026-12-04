@@ -234,6 +234,15 @@ which parks with the engines live.
 set -euo pipefail
 BDF=0000:01:00.0
 
+# Every exit after a successful insmod leaves the module loaded and this GPU bound,
+# and closing an fd is not a stop request — so a retry would fail at insmod. Print
+# the cleanup for every failure path, not only the one at the end.
+stage3b_fail() {
+  echo "$1" >&2
+  echo "  echo $BDF | tee /sys/bus/pci/drivers/nvidia_rs/unbind >/dev/null; rmmod nvidia_rs" >&2
+  exit 1
+}
+
 insmod kernel-open/nvidia_rs.ko \
   "pci_target=$BDF" \
   driver_version=580.178.04 \
@@ -247,14 +256,14 @@ insmod kernel-open/nvidia_rs.ko \
 # tools fail on a healthy bring-up and their exit status carries no signal.
 
 INFO="/proc/driver/nvidia/gpus/$BDF/information"
-[ -r "$INFO" ] || { echo "cannot read $INFO"; exit 1; }
+[ -r "$INFO" ] || stage3b_fail "cannot read $INFO"
 # Resolve the target minor before any open; the proc page is created at probe
 # (`rmapi_node.c:4395`). Do NOT open the direct GPU node here: its first-open
 # path has no runtime worker and tears the engines down before the open returns.
 MINOR=$(sed -n 's/^Device Minor:[[:space:]]*\([0-9]\+\)$/\1/p' "$INFO")
-[ -n "$MINOR" ] || { echo "no readable Device Minor in $INFO" >&2; exit 1; }
+[ -n "$MINOR" ] || stage3b_fail "no readable Device Minor in $INFO"
 SESSION="/dev/nvidia-rs-rmapi-gpu$MINOR"
-[ -e "$SESSION" ] || { echo "missing $SESSION for this GPU" >&2; ls -l /dev/nvidia-rs-* >&2 || true; exit 1; }
+[ -e "$SESSION" ] || { ls -l /dev/nvidia-rs-* >&2 || true; stage3b_fail "missing $SESSION for this GPU"; }
 
 # The session open and checks 1-4 run in ONE timed helper. The fd must live in the
 # process that runs the checks, and a stalled first open must not leave a root
@@ -282,12 +291,7 @@ if ! timeout 15 bash -euo pipefail -c '
     true <"$node"
   done
 ' _ "$SESSION" "$INFO"; then
-  echo "STOP: Stage 3b checks failed or did not complete within the timeout; inspect dmesg and report." >&2
-  # A failed check exits before the unbind/rmmod below, and closing fd 9 does not
-  # stop the runtime worker: the module stays loaded and this GPU stays bound, so a
-  # plain re-run would fail at insmod. After reading dmesg, clean up from a root shell:
-  echo "  echo $BDF | tee /sys/bus/pci/drivers/nvidia_rs/unbind >/dev/null; rmmod nvidia_rs" >&2
-  exit 1
+  stage3b_fail "STOP: Stage 3b checks failed or did not complete within the timeout; inspect dmesg and report."
 fi
 
 # The helper has exited and fd 9 is closed. Closing the session fd does not stop
