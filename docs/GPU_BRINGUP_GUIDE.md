@@ -218,11 +218,15 @@ sudo rmmod nvidia_rs
 Run this stage in a root shell — `sudo bash`, which keeps your working directory
 (`sudo -i` also works but drops you in /root, and every path below is relative to the repo):
 the GPU device node is mode 0600
-(`kernel-open/nvidia/gpu_owner.c:1009`) and the fd that keeps the runtime alive must live
+(`kernel-open/nvidia/gpu_owner.c:1023`) and the fd that keeps the runtime alive must live
 in the same shell that runs checks 2-3 — a `sudo sh -c 'exec 9<…'` child would exit and
 close it, parking the engines before anything is measured.
 
 ```bash
+# Strict mode: a failed insmod, a missing node, or a failed unbind must stop
+# the stage here - without this the block falls through to the unbind/rmmod
+# and can exit 0 without any check having passed.
+set -euo pipefail
 BDF=0000:01:00.0
 
 insmod kernel-open/nvidia_rs.ko \
