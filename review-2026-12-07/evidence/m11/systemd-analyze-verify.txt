@@ -1,0 +1,7 @@
+# systemd-analyze systemd 255 (255.4-1ubuntu8.18)
+# instance named card0 (parse check of the template; the only complaint is the uninstalled ExecStart, same as for the installed gr-bridged.service):
+gr-bridged@card0.service: Command /opt/gr-bridged/bin/gr-spine is not executable: No such file or directory
+rc=1
+# instance named by PCI address, given as a path containing ':' (this systemd-analyze rejects the path before parsing; not a unit error, see SCALING.md §4):
+Couldn't process aliases: No such file or directory
+rc=1

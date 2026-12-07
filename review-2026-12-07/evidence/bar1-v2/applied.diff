@@ -1,0 +1,24 @@
+diff --git a/docs/hardware.md b/docs/hardware.md
+index 9723d21..6f5d177 100644
+--- a/docs/hardware.md
++++ b/docs/hardware.md
+@@ -19,6 +19,7 @@ rows of this table.
+ | RTX 3080 12GB (Zotac), MSI B550 with Re-Size BAR Support off (the card boots at 256 MB), behind the chipset, the console card; a Tesla V100 beside it | `10de:220a/19da:b612` | 94.02.85.00.ba | 12288 MiB | resize | 8 | 16384 MiB | 580.178.04 (closed) | Linux 7.0 | switch (chipset) | yes | verified | none (the maintainers' test rig) | 2026-11 |
+ | The same card with `route=0x610` | `10de:220a/19da:b612` | 94.02.85.00.ba | 12288 MiB | `0x610` | 8 | 16384 MiB | 580.178.04 (closed) | Linux 7.0 | switch (chipset) | yes | verified | none (the maintainers' test rig) | 2026-11 |
+ | RTX 4080 SUPER 16GB (Zotac), MSI B650M with Re-Size BAR Support off (the card boots at 256 MB), on a CPU root port, the console card: the first Ada card | `10de:2702/19da:4702` | 95.03.44.00.dd | 16376 MiB | resize | 8 | 16384 MiB | 615.71.09 (open) | Linux 7.0 | direct | yes | verified | none (a maintainer's machine; `0x610` by hand below) | 2026-11 |
++| Quadro RTX 4000 8GB (TU104GL, Dell), Dell PowerEdge R730 (Xeon E5-2699 v3), on a CPU root port, normally vfio-bound for passthrough: the first Quadro | `10de:1eb1/1028:12a0` | 90.04.62.00.05 | 8192 MiB | `0x610` | 7 | 8192 MiB | 615.71.09 (open) | Linux 7.0 (Proxmox VE) | direct | no | reported | [#7](https://github.com/noon-at-cgn/geforce-bar1-resize/issues/7) | 2026-12 |
+ 
+ Every other card is untested: the service enlarges it when the structural checks pass, and logs it as `(untested)`.
+ A card with no route to its full VRAM size (no GA102-style `0x610` block, for example a Blackwell-like layout, and a
+diff --git a/scripts/geforce-bar1-resize b/scripts/geforce-bar1-resize
+index 9d44a85..ace7766 100755
+--- a/scripts/geforce-bar1-resize
++++ b/scripts/geforce-bar1-resize
+@@ -69,6 +69,7 @@ LABELS=(
+ 	"10de:2206/10de:146d 0x610 9 615.71.09 verified"
+ 	"10de:1f0a/1462:8121 0x610 6 620.70.06 verified"
+ 	"10de:2204/1458:403b 0x610 9 615.71.09 reported"
++	"10de:1eb1/1028:12a0 0x610 7 615.71.09 reported"
+ 	"10de:220a/19da:b612 resize 8 580.178.04 verified"
+ 	"10de:220a/19da:b612 0x610 8 580.178.04 verified"
+ 	"10de:2702/19da:4702 resize 8 615.71.09 verified"

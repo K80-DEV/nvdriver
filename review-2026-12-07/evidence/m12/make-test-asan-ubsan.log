@@ -1,0 +1,91 @@
+lib/gr_server.c: In function 'gr_server_step':
+lib/gr_server.c:186:21: warning: implicit declaration of function 'accept4'; did you mean 'accept'? [-Wimplicit-function-declaration]
+  186 |             int c = accept4(s->lfd, NULL, NULL, SOCK_CLOEXEC | SOCK_NONBLOCK);
+      |                     ^~~~~~~
+      |                     accept
+test_taxonomy: 50 checks, 0 failures
+test_proto: 1049 checks, 0 failures
+test_engine: 170 checks, 0 failures
+soak200: done=200 lost=0 other=0
+test_server: 445 checks, 0 failures
+K=1 rep=0: exact=50/50 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=1 rep=1: exact=50/50 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=1 rep=2: exact=50/50 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=2 rep=0: exact=100/100 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=2 rep=1: exact=100/100 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=2 rep=2: exact=100/100 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=4 rep=0: exact=200/200 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=4 rep=1: exact=200/200 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=4 rep=2: exact=200/200 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+test_batch: 5638 checks, 0 failures
+poll_ms=100 true_lat_ms=37.0 detected_ms min=100.0 max=100.0 polls/job=1.0
+poll_ms=50 true_lat_ms=37.0 detected_ms min=50.0 max=50.0 polls/job=1.0
+poll_ms=25 true_lat_ms=37.0 detected_ms min=50.0 max=50.0 polls/job=2.0
+poll_ms=10 true_lat_ms=37.0 detected_ms min=40.0 max=40.0 polls/job=4.0
+test_poll: 512 checks, 0 failures
+soak5000: exact=5000 lost=0 p50 first=50002 last=75003 us bells=2503 qmd_wraps=83 comp_wraps=9
+test_soak: 7509 checks, 0 failures
+W=2 K=1: exact=100/100 bells=103 max_batch=1 alias=0 sysmem=917504/268435456 window_bytes=2048
+W=2 K=2: exact=200/200 bells=103 max_batch=2 alias=0 sysmem=917504/268435456 window_bytes=4096
+W=2 K=4: exact=400/400 bells=103 max_batch=4 alias=0 sysmem=917504/268435456 window_bytes=8192
+W=4 K=1: exact=200/200 bells=203 max_batch=1 alias=0 sysmem=917504/268435456 window_bytes=4096
+W=4 K=2: exact=400/400 bells=203 max_batch=2 alias=0 sysmem=917504/268435456 window_bytes=8192
+W=4 K=4: exact=800/800 bells=203 max_batch=4 alias=0 sysmem=917504/268435456 window_bytes=16384
+test_workers: 3153 checks, 0 failures
+test_notify: 11 checks, 0 failures
+soak cycles=200 k=1 done=200 lost_declared=0 undeclared=0
+hist_ms <5:200 <10:0 <25:0 <50:0 <100:0 <200:0 >=200:0
+soak cycles=50 k=4 done=200 lost_declared=0 undeclared=0
+hist_ms <5:200 <10:0 <25:0 <50:0 <100:0 <200:0 >=200:0
+accept_batch: PASS (1 2 4)
+estate=run max_k=4 poll_ms=1 workers=1 queued=0 inflight=0 unreaped=0 clients=1
+submitted=1450 completed=1453 lost=0 rawmiss=0 batches=703 bells=703
+unknown_verbs=2 bad_msgs=0 alert_none=1453 alert_alert=0 alert_escalate=0
+disp_ok=1453 disp_expected=0 disp_retry=0 disp_session=0 disp_watchdog=0 disp_unknown=0
+lat_p50_us=1201 lat_p99_us=2475 lat_max_us=4862 warmup_done=3 uptime_ms=4117
+short_batches=0 get_mismatch=0 fallback_left=0
+worker0_completed=1453
+soak_cli: PASS
+chunk  jobs    p50_us   p99_us   lost   short rss_kb fds      klog_delta
+1      400     6392     7619     0      0     11600  5        -
+2      800     6381     7677     0      0     12552  5        -
+3      1200    6398     7682     0      0     13272  5        -
+4      1600    6425     7689     0      0     13308  5        -
+5      2000    6428     7597     0      0     13336  5        -
+6      2400    6427     7630     0      0     13368  5        -
+7      2800    6425     7677     0      0     13404  5        -
+8      3200    6425     7679     0      0     13440  5        -
+9      3600    6405     7642     0      0     13472  5        -
+10     4000    6428     7639     0      0     13500  5        -
+soak: PASS jobs=4000 k=2 chunks=10 rss_kb first=11600 mid=13336 last=13500
+test_dstate: PASS
+cycle start_ms soak    drain  exit_rc   dstate  klog
+1     122      20/0/0  drained 0         clean   +0
+2     120      20/0/0  drained 0         clean   +0
+3     120      20/0/0  drained 0         clean   +0
+4     119      20/0/0  drained 0         clean   +0
+5     122      20/0/0  drained 0         clean   +0
+6     120      20/0/0  drained 0         clean   +0
+7     122      20/0/0  drained 0         clean   +0
+8     123      20/0/0  drained 0         clean   +0
+9     123      20/0/0  drained 0         clean   +0
+10    122      20/0/0  drained 0         clean   +0
+restart_cycle: PASS 10/10 cycles without reboot
+test_notify_daemon: PASS (healthy pings/s=11, fault pings=0)
+usage: grctl [-s SOCK] [-t TIMEOUT_MS] CMD
+  submit [COUNT [PAYLOAD]]   queue COUNT probe jobs, print first ticket
+  reap TICKET                one non-blocking reap
+  wait TICKET                reap until DONE/LOST (timeout -t)
+  status | health | metrics  (metrics: Prometheus text, N1)
+  drain [--force]
+  raw VERB                   send an empty request with an arbitrary verb
+  soak N [K]                 N cycles: submit K, reap all; exit 0 iff no undeclared loss
+usage: grctl [-s SOCK] [-t TIMEOUT_MS] CMD
+  submit [COUNT [PAYLOAD]]   queue COUNT probe jobs, print first ticket
+  reap TICKET                one non-blocking reap
+  wait TICKET                reap until DONE/LOST (timeout -t)
+  status | health | metrics  (metrics: Prometheus text, N1)
+  drain [--force]
+  raw VERB                   send an empty request with an arbitrary verb
+  soak N [K]                 N cycles: submit K, reap all; exit 0 iff no undeclared loss
+test_install: PASS

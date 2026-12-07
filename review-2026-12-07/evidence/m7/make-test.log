@@ -1,0 +1,9 @@
+make: Entering directory '/home/user/wt-gr/contrib/gr-bridged'
+rm -rf build
+mkdir -p build
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_taxonomy.o lib/gr_taxonomy.c
+ar rcs build/libgrd.a build/gr_taxonomy.o
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_taxonomy tests/test_taxonomy.c build/libgrd.a 
+test_taxonomy: 50 checks, 0 failures
+make: Leaving directory '/home/user/wt-gr/contrib/gr-bridged'
+rc=0

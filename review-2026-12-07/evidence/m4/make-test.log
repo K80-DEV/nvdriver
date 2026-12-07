@@ -1,0 +1,78 @@
+mkdir -p build
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_taxonomy.o lib/gr_taxonomy.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_proto.o lib/gr_proto.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_tickets.o lib/gr_tickets.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_hw.o lib/gr_hw.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_sim.o lib/gr_sim.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_engine.o lib/gr_engine.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_server.o lib/gr_server.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_client.o lib/gr_client.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_daemon.o lib/gr_daemon.c
+ar rcs build/libgrd.a build/gr_taxonomy.o build/gr_proto.o build/gr_tickets.o build/gr_hw.o build/gr_sim.o build/gr_engine.o build/gr_server.o build/gr_client.o build/gr_daemon.o
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_taxonomy tests/test_taxonomy.c build/libgrd.a -lpthread
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_proto tests/test_proto.c build/libgrd.a -lpthread
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_engine tests/test_engine.c build/libgrd.a -lpthread
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_server tests/test_server.c build/libgrd.a -lpthread
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_batch tests/test_batch.c build/libgrd.a -lpthread
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_poll tests/test_poll.c build/libgrd.a -lpthread
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_soak tests/test_soak.c build/libgrd.a -lpthread
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/grd-sim daemon/grd_sim.c build/libgrd.a
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/grctl tools/grctl.c build/libgrd.a
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/grclassify tools/grclassify.c build/libgrd.a
+cd spine && sha256sum -c --quiet rmapi_probe74.c.sha256
+mkdir -p build/spine
+cp spine/rmapi_probe74.c build/spine/rmapi_probe74.c
+cd build/spine && patch -s -p1 < /home/user/wt-gr/contrib/gr-bridged/spine/gr_park.patch && mv rmapi_probe74.c rmapi_probe74_park.c
+mkdir -p build/spine
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/spine/gr_spine.o spine/gr_spine.c
+cc -O2 -g -std=gnu11 -Wno-unused-result -DGR_PARK_SPINE -Ispine -o build/gr-spine build/spine/rmapi_probe74_park.c build/spine/gr_spine.o build/libgrd.a
+cc -O2 -g -std=gnu11 -Wno-unused-result -o build/probe74-stock spine/rmapi_probe74.c
+test_taxonomy: 50 checks, 0 failures
+test_proto: 1049 checks, 0 failures
+test_engine: 170 checks, 0 failures
+soak200: done=200 lost=0 other=0
+test_server: 445 checks, 0 failures
+K=1 rep=0: exact=50/50 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=1 rep=1: exact=50/50 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=1 rep=2: exact=50/50 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=2 rep=0: exact=100/100 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=2 rep=1: exact=100/100 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=2 rep=2: exact=100/100 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=4 rep=0: exact=200/200 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=4 rep=1: exact=200/200 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+K=4 rep=2: exact=200/200 bells=50 bell_k[K]=50 get_mismatch=0 short=0 alias=0
+test_batch: 5638 checks, 0 failures
+poll_ms=100 true_lat_ms=37.0 detected_ms min=100.0 max=100.0 polls/job=1.0
+poll_ms=50 true_lat_ms=37.0 detected_ms min=50.0 max=50.0 polls/job=1.0
+poll_ms=25 true_lat_ms=37.0 detected_ms min=50.0 max=50.0 polls/job=2.0
+poll_ms=10 true_lat_ms=37.0 detected_ms min=40.0 max=40.0 polls/job=4.0
+test_poll: 512 checks, 0 failures
+soak5000: exact=5000 lost=0 p50 first=50002 last=75003 us bells=2503 qmd_wraps=83 comp_wraps=9
+test_soak: 7509 checks, 0 failures
+sh tests/soak_cli.sh build
+soak cycles=200 k=1 done=200 lost_declared=0 undeclared=0
+hist_ms <5:200 <10:0 <25:0 <50:0 <100:0 <200:0 >=200:0
+soak cycles=50 k=4 done=200 lost_declared=0 undeclared=0
+hist_ms <5:200 <10:0 <25:0 <50:0 <100:0 <200:0 >=200:0
+accept_batch: PASS (1 2 4)
+estate=run max_k=4 poll_ms=1 workers=1 queued=0 inflight=0 unreaped=0 clients=1
+submitted=1450 completed=1453 lost=0 rawmiss=0 batches=703 bells=703
+unknown_verbs=2 bad_msgs=0 alert_none=1453 alert_alert=0 alert_escalate=0
+disp_ok=1453 disp_expected=0 disp_retry=0 disp_session=0 disp_watchdog=0 disp_unknown=0
+lat_p50_us=1201 lat_p99_us=2491 lat_max_us=3973 warmup_done=3 uptime_ms=3992
+short_batches=0 get_mismatch=0 fallback_left=0
+soak_cli: PASS
+sh tests/soak_drift.sh build
+chunk  jobs    p50_us   p99_us   lost   short rss_kb fds      klog_delta
+1      400     6421     7549     0      0     1960   5        -
+2      800     6421     7615     0      0     1964   5        -
+3      1200    6420     7645     0      0     1968   5        -
+4      1600    6442     7706     0      0     1968   5        -
+5      2000    6421     7661     0      0     1968   5        -
+6      2400    6415     7621     0      0     1968   5        -
+7      2800    6426     7618     0      0     1968   5        -
+8      3200    6438     7620     0      0     1968   5        -
+9      3600    6419     7592     0      0     1968   5        -
+10     4000    6426     7625     0      0     1968   5        -
+soak: PASS jobs=4000 k=2 chunks=10 rss_kb first=1960 mid=1968 last=1968
+rc=0

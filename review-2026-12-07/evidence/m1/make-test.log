@@ -1,0 +1,39 @@
+mkdir -p build
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_taxonomy.o lib/gr_taxonomy.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_proto.o lib/gr_proto.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_tickets.o lib/gr_tickets.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_hw.o lib/gr_hw.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_sim.o lib/gr_sim.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_engine.o lib/gr_engine.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_server.o lib/gr_server.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_client.o lib/gr_client.c
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/gr_daemon.o lib/gr_daemon.c
+ar rcs build/libgrd.a build/gr_taxonomy.o build/gr_proto.o build/gr_tickets.o build/gr_hw.o build/gr_sim.o build/gr_engine.o build/gr_server.o build/gr_client.o build/gr_daemon.o
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_taxonomy tests/test_taxonomy.c build/libgrd.a -lpthread
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_proto tests/test_proto.c build/libgrd.a -lpthread
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_engine tests/test_engine.c build/libgrd.a -lpthread
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/test_server tests/test_server.c build/libgrd.a -lpthread
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/grd-sim daemon/grd_sim.c build/libgrd.a
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -o build/grctl tools/grctl.c build/libgrd.a
+cd spine && sha256sum -c --quiet rmapi_probe74.c.sha256
+mkdir -p build/spine
+cp spine/rmapi_probe74.c build/spine/rmapi_probe74.c
+cd build/spine && patch -s -p1 < /home/user/wt-gr/contrib/gr-bridged/spine/gr_park.patch && mv rmapi_probe74.c rmapi_probe74_park.c
+mkdir -p build/spine
+cc -O2 -g -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -c -o build/spine/gr_spine.o spine/gr_spine.c
+cc -O2 -g -std=gnu11 -Wno-unused-result -DGR_PARK_SPINE -Ispine -o build/gr-spine build/spine/rmapi_probe74_park.c build/spine/gr_spine.o build/libgrd.a
+cc -O2 -g -std=gnu11 -Wno-unused-result -o build/probe74-stock spine/rmapi_probe74.c
+test_taxonomy: 50 checks, 0 failures
+test_proto: 1049 checks, 0 failures
+test_engine: 168 checks, 0 failures
+soak200: done=200 lost=0 other=0
+test_server: 445 checks, 0 failures
+sh tests/soak_cli.sh build
+soak cycles=200 k=1 done=200 lost_declared=0 undeclared=0
+estate=run max_k=1 poll_ms=1 workers=1 queued=0 inflight=0 unreaped=0 clients=1
+submitted=200 completed=203 lost=0 rawmiss=0 batches=203 bells=203
+unknown_verbs=2 bad_msgs=0 alert_none=203 alert_alert=0 alert_escalate=0
+disp_ok=203 disp_expected=0 disp_retry=0 disp_session=0 disp_watchdog=0 disp_unknown=0
+lat_p50_us=1270 lat_p99_us=2447 lat_max_us=2502 warmup_done=3 uptime_ms=1205
+soak_cli: PASS
+rc=0

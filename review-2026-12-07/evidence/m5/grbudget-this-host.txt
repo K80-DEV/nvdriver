@@ -1,0 +1,1 @@
+model=shared-channel workers=4 max_k=2 ram=16868765696 sysmem=917504 sysmem_cap=268435456 total_cap=14760169984 tsgs=1 channels=1 chid_count=0 window_bytes=8192 qmd_per_worker=15 comp_per_worker=128 verdict=ok

@@ -1,0 +1,15 @@
+--- a/kipbox-tu104-rmapi-probe74.sh
++++ b/kipbox-tu104-rmapi-probe74.sh
+@@ -77,8 +77,10 @@
+   echo "D_STATE_PRESENT -- persist evidence OFF tmpfs, then self-heal THIS VM"
+   echo "$D" > "$OUT/rmapi-probe54.dstate.txt"
+   ps -eo stat,pid,comm > "$OUT/rmapi-probe54.ps.txt"
+-  sleep 8
+-  if ps -eo stat,comm | awk '$1 ~ /D/ && $2 ~ /nvidia/' | grep -q nvidia; then
++  # M6: the runtime kthread nvidia_rs_rtN parks in D on drivers before upstream 59190a5d
++  # (#614); that park is a designed sleep, not a wedge. dstate_check.sh exempts it and only
++  # reports a task still in D with an unchanged wchan after the grace period.
++  if ! sh "${GR_TOOLS:-/opt/gr-bridged/tools}/dstate_check.sh" 30 > "$OUT/rmapi-probe54.dstate-check.txt" 2>&1; then
+     EVD=/home/mara/probe6-ev/$(date +%Y%m%dT%H%M%SZ)
+     mkdir -p "$EVD" && cp -a "$OUT"/rmapi-probe54.* "$EVD"/ && cp -a "$OUT"/probe54.surfaces.pre.txt "$EVD"/ && echo "evidence -> $EVD"
+     echo "STILL_WEDGED -- rebooting kipbox (blast radius: this diagnostic VM alone)"

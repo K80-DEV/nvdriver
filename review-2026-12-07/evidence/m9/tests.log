@@ -1,0 +1,17 @@
+ok 1 - tap logs 0x12b/0x13a only, passes ENOTTY through, ignores other cmds and ioctl types
+ok 2 - RMCTL_TAP_CMDS=all logs every RM control (and still not other ioctl types)
+ok 3 - decoder: V2 caps/status, matrix per-pair caps, raw status dump
+ok 4 - decoder warns when paramsSize differs from the 580 layout
+ok 5 - refuses without --oob-ready; no command run
+ok 6 - refuses when the host is not idle
+ok 7 - refuses when the kernel already has the D taint bit
+ok 8 - refuses while the engine process runs
+ok 9 - refuses while GPU compute processes exist
+ok 10 - --allow-reads needs the literal OOB-READY
+ok 11 - gate closed today: topology + caps recorded, no peer traffic attempted
+ok 12 - default run: writes only (SM, CE push, reverse), never simpleP2P or reads
+ok 13 - explicit full run: writes, then write-mode bandwidth, then reads last
+ok 14 - a new Xid after the first write phase stops everything, reads never run
+ok 15 - write data mismatch stops the run
+ok 16 - a hung phase stops with the no-retry message
+xarch-peer-research tests: PASS (16 cases)

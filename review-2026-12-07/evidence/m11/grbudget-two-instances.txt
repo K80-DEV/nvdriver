@@ -1,0 +1,24 @@
+$ grbudget --ram-bytes=34359738368 --gpus=1
+model=shared-channel workers=1 max_k=2 ram=34359738368 sysmem=917504 sysmem_cap=268435456 total_cap=30064771072 tsgs=1 channels=1 chid_count=0 window_bytes=2048 qmd_per_worker=60 comp_per_worker=512 verdict=ok
+rc=0
+
+$ grbudget --ram-bytes=34359738368 --gpus=2
+model=shared-channel workers=1 max_k=2 ram=34359738368 sysmem=917504 sysmem_cap=536870912 total_cap=30064771072 tsgs=1 channels=1 chid_count=0 window_bytes=2048 qmd_per_worker=60 comp_per_worker=512 verdict=ok
+rc=0
+
+$ grbudget --ram-bytes=34359738368 --gpus=2 --other-sysmem=917504
+model=shared-channel workers=1 max_k=2 ram=34359738368 sysmem=917504 sysmem_cap=536870912 total_cap=30064771072 tsgs=1 channels=1 chid_count=0 window_bytes=2048 qmd_per_worker=60 comp_per_worker=512 verdict=ok
+rc=0
+
+$ grbudget --ram-bytes=34359738368 --gpus=2 --workers=4 --max-k=4 --other-sysmem=917504
+model=shared-channel workers=4 max_k=4 ram=34359738368 sysmem=917504 sysmem_cap=536870912 total_cap=30064771072 tsgs=1 channels=1 chid_count=0 window_bytes=16384 qmd_per_worker=15 comp_per_worker=128 verdict=ok
+rc=0
+
+$ grbudget --ram-bytes=34359738368 --gpus=2 --other-sysmem=536000000
+model=shared-channel workers=1 max_k=2 ram=34359738368 sysmem=917504 sysmem_cap=536870912 total_cap=30064771072 tsgs=1 channels=1 chid_count=0 window_bytes=2048 qmd_per_worker=60 comp_per_worker=512 verdict=sysmem above the per-GPU budget
+rc=1
+
+$ grbudget --ram-bytes=34359738368 --gpus=2 --chid-count=512 --per-worker-channel --workers=4
+model=channel-per-worker(design) workers=4 max_k=2 ram=34359738368 sysmem=1507328 sysmem_cap=536870912 total_cap=30064771072 tsgs=4 channels=4 chid_count=512 window_bytes=8192 qmd_per_worker=15 comp_per_worker=128 verdict=ok
+rc=0
+

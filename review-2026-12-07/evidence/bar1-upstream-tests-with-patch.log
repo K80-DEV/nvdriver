@@ -1,0 +1,240 @@
+copy scripts/geforce-bar1-resize: 11 line(s) substituted, nothing else changed
+copy install.sh: 3 line(s) substituted, nothing else changed
+copy uninstall.sh: 0 line(s) substituted, nothing else changed
+PASS  01-auto-one
+PASS  02-auto-mixed-sizes
+PASS  03-vram-unknown
+PASS  04-config-size-exclude
+PASS  05-card-overrides
+PASS  06-domain-0001
+PASS  07-bound-audio
+PASS  08-gb-layout
+PASS  09-sfail
+PASS  10-s5-forced
+PASS  11-auto-resize-only
+PASS  12-already-big
+PASS  13-verify-fail
+PASS  14-readback-killed
+PASS  15-armed-earlier
+PASS  16-failures
+PASS  17-length-decides
+PASS  18-bar-registers
+PASS  19-sigterm-arming
+PASS  20-dry-run
+PASS  21-legacy-config
+PASS  22-bad-values
+PASS  23-console
+PASS  24-console-hints
+PASS  30-layout-auto
+PASS  31-layout-batches
+PASS  32-layout-5-roots
+PASS  33-layout-rollback-failed
+PASS  34-sigterm-in-module
+PASS  35-module-outcomes
+PASS  36-layout-dryrun-missing-enoent
+PASS  37-layout-overrides
+PASS  40-repair
+PASS  41-check
+PASS  42-check-layout-plan
+PASS  50-record
+PASS  51-record-vf
+PASS  52-record-known
+PASS  53-record-delay
+PASS  54-record-vram-change
+PASS  60-driver-option
+PASS  61-driver-option-foreign
+PASS  63-driver-option-off
+PASS  64-labels-hardware-md
+PASS  68-driver-option-swap
+PASS  70-install-fresh
+PASS  71-migrate-enabled
+PASS  72-migrate-disabled
+PASS  73-install-foreign-line
+PASS  74-install-old-flags
+PASS  75-install-ask-dryrun
+PASS  76-uninstall
+PASS  77-install-switch
+PASS  78-uninstall-record-wait
+SKIP  62-p2p-contract  (geforce-dynbar1-p2p not available: cannot clone https://github.com/Cinderella-Man/geforce-dynbar1-p2p (offline?))
+SKIP  65-p2p-user-static  (geforce-dynbar1-p2p not available: cannot clone https://github.com/Cinderella-Man/geforce-dynbar1-p2p (offline?))
+SKIP  66-p2p-ten-cards  (geforce-dynbar1-p2p not available: cannot clone https://github.com/Cinderella-Man/geforce-dynbar1-p2p (offline?))
+SKIP  67-p2p-old-file  (geforce-dynbar1-p2p not available: cannot clone https://github.com/Cinderella-Man/geforce-dynbar1-p2p (offline?))
+SKIP  90-p2p-install-fresh  (geforce-dynbar1-p2p not available: cannot clone https://github.com/Cinderella-Man/geforce-dynbar1-p2p (offline?))
+SKIP  91-p2p-install-migrate  (geforce-dynbar1-p2p not available: cannot clone https://github.com/Cinderella-Man/geforce-dynbar1-p2p (offline?))
+PASS  80-discovery-classes
+/tmp/gbr-tests.BvBF5T/bin/setpci: line 18: /tmp/gbr-tests.BvBF5T/fake/sys/devices/pci0000:00/0000:06:00.0/resource1_resize: No such file or directory
+/tmp/gbr-tests.BvBF5T/bin/setpci: line 18: /tmp/gbr-tests.BvBF5T/fake/sys/devices/pci0000:00/0000:06:00.0/resource1_resize: No such file or directory
+/tmp/gbr-tests.BvBF5T/bin/setpci: line 18: /tmp/gbr-tests.BvBF5T/fake/sys/devices/pci0000:00/0000:06:00.0/resource1_resize: No such file or directory
+/tmp/gbr-tests.BvBF5T/bin/setpci: line 18: /tmp/gbr-tests.BvBF5T/fake/sys/devices/pci0000:00/0000:06:00.0/resource1_resize: No such file or directory
+PASS  81-discovery-reasons
+PASS  82-s1-s6-each
+PASS  83-labels
+PASS  84-sizing-table
+PASS  85-sizing-clamp
+PASS  86-routes
+PASS  87-dry-run-tree
+PASS  88-record-edges
+PASS  89-config-precedence
+PASS  109-enable-no-boot
+PASS  110-repair-config
+PASS  111-migrate-validate
+PASS  112-install-no-live-log
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 14253 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 16408 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 19506 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 22607 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 25712 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 28824 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 31937 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336:  2579 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336:  5961 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336:  9396 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 12835 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 15922 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 19014 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 22106 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 25202 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 28299 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336: 31358 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+/var/tmp/bar1run/tests/cases-more.sh: line 336:  1960 Killed                  PATH=$CDIR/stub:$PATH TMPDIR=$CDIR/tmp env $(GBR_ENV) GBR_ROOT= GBR_STATE_DIR= GBR_MODPROBE_DIR= setsid -w "$SRC/install.sh" --root "$ROOT" --yes < /dev/null > "$CDIR/install.out" 2>&1
+PASS  113-migrate-interrupted
+PASS  114-adopt-precedence
+PASS  115-layout-partial-hold
+PASS  116-migrate-enlarged-only-key
+PASS  117-best-effort
+PASS  118-best-effort-layout
+PASS  119-uninstall-driver-keys
+PASS  120-not-root
+PASS  121-driver-option-routes
+PASS  122-sriov-vfs
+PASS  100-config-files
+PASS  101-driver-option-merge
+PASS  102-install-keeps-keys
+PASS  69-swap-note-rewrite
+PASS  79-swap-note-install
+PASS  103-console-more
+PASS  104-migrate-live
+PASS  105-migrate-mapping
+PASS  106-migrate-existing-config
+PASS  107-dryrun-uninstall
+PASS  108-install-bound-switch
+PASS  123-static-bar1-hint
+PASS  124-static-bar1-hint-last
+PASS  125-static-bar1-hint-small
+PASS  126-static-bar1-hint-dword
+PASS  127-driver-option-once
+PASS  128-forced-p2p-hint
+PASS  129-global-keys
+PASS  130-disarm-failed-held
+PASS  131-check-display
+PASS  132-check-bound-lines
+PASS  133-cmdline-reserve
+
+case                           res  checked
+01-auto-one                    PASS CARDS=auto, VRAM from the record: armed n=9, rerun no-op
+02-auto-mixed-sizes            PASS 3 cards, 20/48/12 GB: n 9/10/8, largest first, untested labels
+03-vram-unknown                PASS no record: skipped with the reason; a record with other ids is ignored
+04-config-size-exclude         PASS SIZE=32G, EXCLUDE a BDF, per-card size by BDF with ids
+05-card-overrides              PASS CARD[]: BDF entry with wrong ids falls back to id; id/subsys route=skip; bad keys logged
+06-domain-0001                 PASS explicit CARDS: short address means domain 0000; 0001:01:00.0 works
+07-bound-audio                 PASS bound card reported, not touched; audio never a candidate
+08-gb-layout                   PASS Blackwell-like layout (ReBAR at 0x190, no VSEC): never written; native 32G resized
+09-sfail                       PASS S2/S3/S4/S6 failures: no 0x610 write, first failed check logged
+10-s5-forced                   PASS S1 on a plain layout; S5 when ReBAR sits elsewhere; route=0x610! waives S5 only
+11-auto-resize-only            PASS capability already lists the target: resize-only, 0x610 never written
+12-already-big                 PASS BAR1 >= target: nothing written; a larger BAR1 is never shrunk
+13-verify-fail                 PASS nowiden, narrow (superset check), nolatch: each backed off to stock
+14-readback-killed             PASS the 0x610 read-back killed: backed off, never left armed
+15-armed-earlier               PASS 0x610 armed by an earlier boot: resize; on failure restored to stock
+16-failures                    PASS 0x610 write fails; resize fails (disarmed); disarm fails (logged, card held)
+17-length-decides              PASS resize reports success, BAR1 keeps its length: failure on both routes
+18-bar-registers               PASS failed resize: BAR1 register rewritten; other mismatch held (geforce-bar1-hold)
+19-sigterm-arming              PASS SIGTERM while arming card 1: resolved, card 2 never armed, exit 1
+20-dry-run                     PASS boot --dry-run / plan: would lines, nothing written; --card filters
+21-legacy-config               PASS old /etc/rebar-arm.conf read and mapped; REBAR_N default 9; REBAR_IDS filter
+22-bad-values                  PASS invalid config values logged and defaulted; n > 13 skipped; empty CARDS
+23-console                     PASS console VGA: handover logged and resized; 0302 with fb skipped; CONSOLE=skip
+24-console-hints               PASS console card behind a switch: module hint; non-Ampere/Ada console: int10h note
+30-layout-auto                 PASS auto: ENOSPC cards in one module run, hold and release; direct card plain
+31-layout-batches              PASS mixed sizes: one module run per size index; one hold over all batches
+32-layout-5-roots              PASS LAYOUT=force with 5 root ports: batches of at most 4 roots
+33-layout-rollback-failed      PASS rollback-failed: hold kept, 0x610 left, reboot required
+34-sigterm-in-module           PASS SIGTERM in the module: cards disarmed before the release, exit 1
+35-module-outcomes             PASS unknown module outcome keeps the hold; a rejected module is a refusal; not-recoverable
+36-layout-dryrun-missing-enoent PASS dryrun; module missing; resize-only ENOENT handed to the module
+37-layout-overrides            PASS hold keeps vfio-pci and skips a bound function
+40-repair                      PASS repair: re-arms a bound enlarged card after a reset; skips others
+41-check                       PASS check: per-card plan, S lines, label, --vram, --report; read-only
+42-check-layout-plan           PASS check --layout-plan: module dry run, no write
+50-record                      PASS record: nvidia-smi per card into the record; unchanged no-op; driver option follows
+51-record-vf                   PASS record: an SR-IOV virtual function gets no record run (udev rule, record itself)
+52-record-known                PASS record BDF: a card already recorded with its ids gets no nvidia-smi run
+53-record-delay                PASS record --delay: waits RECORD_DELAY, then only a card still bound to nvidia is queried
+54-record-vram-change          PASS VRAM changed, same ids: record BDF keeps the old size; record without an address re-queries
+60-driver-option               PASS driver-option: enlarged cards only, user keys kept, keys= merged, off per card
+61-driver-option-foreign       PASS foreign per-device line stops --write (rc 3); --adopt-driver-line merges it
+63-driver-option-off           PASS DRIVER_OPTION=off: no file; an existing one is removed (backup kept)
+64-labels-hardware-md          PASS label table is a subset of docs/hardware.md
+68-driver-option-swap          PASS route none: a card swapped in with other ids does not inherit RMForceStaticBar1=0; the same card keeps it
+70-install-fresh               PASS fresh install: files, record, plan, driver option, enable; rerun byte-identical
+71-migrate-enabled             PASS migration: config mapped, P2P key kept, old files moved, unit enabled, idempotent
+72-migrate-disabled            PASS migration of a disabled install without the driver option: stays disabled, option off
+73-install-foreign-line        PASS a foreign per-device line stops the install; --adopt-driver-line merges it
+74-install-old-flags           PASS old flags accepted with their replacement printed
+75-install-ask-dryrun          PASS without --yes and a tty: refused; --dry-run writes nothing
+76-uninstall                   PASS uninstall removes new and old names (half-migrated host)
+77-install-switch              PASS card behind a switch: note; --layout auto or --layout-module builds the module
+78-uninstall-record-wait       PASS uninstall while a record unit waits: rule gone, udev reloaded, unit stopped first; nothing written back
+62-p2p-contract                SKIP geforce-dynbar1-p2p card_ok accepts every group our generator writes
+65-p2p-user-static             SKIP user RMForceStaticBar1=1 wins in the driver; removing it from keys= restores ours
+66-p2p-ten-cards               SKIP ten cards: one line, every group passes p2p card_ok (on, off, mismatch refused)
+67-p2p-old-file                SKIP old zz-nvidia-static-bar1.conf: opt-out kept; card_ok passes before, with both files, after
+90-p2p-install-fresh           SKIP fresh install.sh: p2p card_ok passes every card
+91-p2p-install-migrate         SKIP install.sh migration with the P2P opt-out on both cards: card_ok passes before and after
+80-discovery-classes           PASS auto: 0302 enlarged; non-NVIDIA, bound (nvidia, vfio-pci) and audio functions left alone
+81-discovery-reasons           PASS no ReBAR capability, no resource1_resize, EXCLUDE by id and id/subsys, --card by id/subsys
+82-s1-s6-each                  PASS check and boot refuse 0x610 on each S1-S6 failure (new S3/S4 values); nothing written
+83-labels                      PASS verified / reported (one-row copy) / untested in boot and check; labels never decide
+84-sizing-table                PASS VRAM 8188/12282/20480/24564/49140 MiB -> n 7/8/9/9/10, largest first
+85-sizing-clamp                PASS SIZE rounding, n 13 max, VAL never below the listed sizes, never shrink, bounds
+86-routes                      PASS ROUTE=skip/resize globally, per-card route overrides, 0x610 on a listing card, S5 kept, latch
+87-dry-run-tree                PASS boot --dry-run, plan, check, driver-option --print/--check: every fake file unchanged
+88-record-edges                PASS record: nvidia-smi failure, absent/unparsable rows, DRIVER_OPTION=off, card swap
+89-config-precedence           PASS CARD[BDF] > CARD[id/subsys] > CARD[id] > global; enable=no
+109-enable-no-boot             PASS enable=no card: boot completes (layout phase, state), check lists it
+110-repair-config              PASS repair skips enable=no, route=skip and route=resize (per card and global)
+111-migrate-validate           PASS migrated REBAR_* values, option-file tokens and --cards/--exclude/--size must fit the schema
+112-install-no-live-log        PASS install --dry-run / --root: record's log stays in the scratch dir
+113-migrate-interrupted        PASS install.sh killed at every migration step: the rerun ends as an uninterrupted run; no resume from a deleted state dir
+114-adopt-precedence           PASS --adopt-driver-line: config keys= win on the first write; second write unchanged
+115-layout-partial-hold        PASS failed batch: every card below its root ports unknown and held; other roots released
+116-migrate-enlarged-only-key  PASS bound armed 32 GiB cards, old file with only our key: kept for both, cards untouched
+117-best-effort                PASS no route to the target: resize to the largest listed size above BAR1 (note), else skip as before
+118-best-effort-layout         PASS best effort behind a switch: the layout module plans the chosen size
+119-uninstall-driver-keys      PASS uninstall: an adopted line is restored, other keys stay in a minimal option file
+120-not-root                   PASS not root: plan, boot, driver-option, check and install.sh --dry-run stop with exit 2
+121-driver-option-routes       PASS RMForceStaticBar1=0 by default only through 0x610; driver_option=on adds resize-only cards
+122-sriov-vfs                  PASS SR-IOV virtual functions are skipped quietly; a VF named explicitly is reported as one
+100-config-files               PASS new config beats /etc/rebar-arm.conf; old file alone mapped; GBR_CONF; REBAR_LOG/LAYOUT/ARM
+101-driver-option-merge        PASS excluded or not-enlarged cards keep their keys without ours; short/upper-case pci= merged
+102-install-keeps-keys         PASS install rerun and record keep a hand-added key; a foreign line in /usr/lib/modprobe.d stops install
+69-swap-note-rewrite           PASS a swap noted by record survives a rewrite that fails; the next write drops the old key, then the note
+79-swap-note-install           PASS install.sh after a swap, before the record unit: its record and its write drop the old key
+103-console-more               PASS fb link only (CONSOLE=skip), per-card console=include, 0302 without fb, 0302 fb in BAR3
+104-migrate-live               PASS migration on a host enlarged this boot (0x610 and resize-only): RMForceStaticBar1=0 kept
+105-migrate-mapping            PASS migration maps REBAR_N/ARM=none/LAYOUT; keys of a card outside REBAR_BDFS kept
+106-migrate-existing-config    PASS existing hand-written config (no CARD block): kept, P2P key and new flags still land
+107-dryrun-uninstall           PASS migration --dry-run and uninstall --dry-run change nothing; uninstall keeps user files, idempotent
+108-install-bound-switch       PASS install --layout auto with bound cards behind a switch: plan and module
+123-static-bar1-hint           PASS RMForceStaticBar1=1 on a 16 GB card with BAR1 = VRAM: one warning in plan, boot, check, driver-option; nothing else changes
+124-static-bar1-hint-last      PASS the last RMForceStaticBar1 counts: keys= =1;=0 writes =0, no warning anywhere; none before driver 610
+125-static-bar1-hint-small     PASS RMForceStaticBar1=1 with BAR1 < VRAM: remove the key, on every driver version; none with RMIncreaseRsvdMemorySizeMB
+126-static-bar1-hint-dword     PASS RMForceStaticBar1 and RMIncreaseRsvdMemorySizeMB read as the driver reads a DWORD
+127-driver-option-once         PASS keys= RMForceStaticBar1=0 on a card with ours: written once; ours kept when keys= goes
+128-forced-p2p-hint            PASS ForceP2P without static BAR1 on a 16 GB Blackwell card: one warning in plan, boot, check, driver-option; none otherwise
+129-global-keys                PASS the global NVreg_RegistryDwords counts for both hints; the card's own keys win; the last line wins
+130-disarm-failed-held         PASS a failed disarm: the card is held (back_off, the last resize branch, the layout phase), the others released
+131-check-display              PASS check: the window without CONFIG_PCI_IOV, the driver line of an armed card at its target, --report's VRAM
+132-check-bound-lines          PASS check: bound functions listed only for a card the layout module would handle
+133-cmdline-reserve            PASS kernel command line keys replace the option files'; check computes RMIncreaseRsvdMemorySizeMB
+106 cases: 100 passed, 0 failed, 6 skipped in 340 s

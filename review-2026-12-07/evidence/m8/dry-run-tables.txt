@@ -1,0 +1,27 @@
+| #  | step                               | command |
+|----|------------------------------------|---------|
+|  1 | build/verify patched modules (615.71.09) | verify_patched_modules |
+|  2 | stop strata-throne.service (engine exits) | stop_strata |
+|  3 | stop nvidia-persistenced.service   | systemctl stop nvidia-persistenced.service |
+|  4 | unbind lab card 0000:83:00.0       | unbind 0000:83:00.0 |
+|  5 | unbind prod card 0000:04:00.0      | unbind 0000:04:00.0 |
+|  6 | unload stock nvidia stack          | unload_nvidia_stack |
+|  7 | load patched stack (per-device opts) | /opt/src/p2p/p2p-load.sh |
+|  8 | bind prod card to nvidia           | bind_to 0000:04:00.0 nvidia |
+|  9 | bind lab card to nvidia            | bind_to 0000:83:00.0 nvidia |
+| 10 | health gate (615.71.09, both cards) | health_gate 615.71.09 nvidia |
+
+(dry run: nothing changed; rollback if a step fails: dualcard-switch restore)
+
+| #  | step                               | command |
+|----|------------------------------------|---------|
+|  1 | stop strata-throne.service if running | stop_strata |
+|  2 | rollback to stock modules          | /opt/src/p2p/contrib/p2p-rollback.sh --yes |
+|  3 | bind prod card to nvidia           | bind_to 0000:04:00.0 nvidia |
+|  4 | bind lab card to vfio-pci          | bind_lab_restore |
+|  5 | unmask+start nvidia-persistenced.service | start_persistenced |
+|  6 | enable --now strata-throne.service | systemctl enable --now strata-throne.service |
+|  7 | engine process up (<=120 s)        | engine_up |
+|  8 | health gate (595.104.02, prod card) | health_gate 595.104.02 vfio-pci |
+
+(dry run: nothing changed)

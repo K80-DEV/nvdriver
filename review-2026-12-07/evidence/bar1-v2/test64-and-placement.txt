@@ -1,0 +1,10 @@
+# upstream test 64 (tests/cases-boot.sh c64) logic, run directly: the full suite refuses root and this sandbox's scratch path is not reachable by a normal user
+PASS hardware.md has 10de:2206/10de:146d 0x610 n=9
+PASS hardware.md has 10de:1f0a/1462:8121 0x610 n=6
+PASS hardware.md has 10de:2204/1458:403b 0x610 n=9
+PASS hardware.md has 10de:1eb1/1028:12a0 0x610 n=7
+PASS hardware.md has 10de:220a/19da:b612 resize n=8
+PASS hardware.md has 10de:220a/19da:b612 0x610 n=8
+PASS hardware.md has 10de:2702/19da:4702 resize n=8
+c64: 0 failures
+table placement: row at line 22; previous line is a table row: True; columns 14 = header columns 14
