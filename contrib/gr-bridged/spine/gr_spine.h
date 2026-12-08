@@ -14,6 +14,9 @@ struct gr_spine_args {
     void (*fence)(void);
 };
 
+/* Kernel code binary for the parked spine: $GR_CODE_BIN, else GR_CODE_BIN_DEFAULT. */
+#define GR_CODE_BIN_DEFAULT "/opt/gr-bridged/spine/native_hello_sm70.bin"
+const char *gr_spine_code_bin(void);
 /* 1 when GR_PARK=1 is set in the environment (sudo -E keeps it; ledger section 89). */
 int gr_park_requested(void);
 /* Top of main(): when parking is requested, take the engine lock before any GPU node is

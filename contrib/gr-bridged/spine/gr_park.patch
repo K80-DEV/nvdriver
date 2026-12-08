@@ -31,7 +31,20 @@
  
      printf("P55 start pid=%d seed=%016llx payload_word=%08x\n",
             (int)getpid(),(unsigned long long)seed,pay_lo);
-@@ -1313,7 +1323,22 @@
+@@ -770,7 +780,12 @@
+             printf("P55 MAP_DMA %s r=%d st=%x\n",md5[i].n,r,q.status);
+             if(r||q.status){failed++;goto down;} } }
+         }
++#ifdef GR_PARK_SPINE
++      /* deploy rule (ledger s89): persistent path under /opt, never tmpfs; GR_CODE_BIN overrides */
++      { int fh=open(gr_spine_code_bin(),O_RDONLY); uint8_t bin[256]; ssize_t nb;
++#else
+       { int fh=open("/tmp/native_hello_sm70.bin",O_RDONLY); uint8_t bin[256]; ssize_t nb;
++#endif
+         if(fh<0){failed++;printf("P55 code bin missing\n");goto down;}
+         nb=read(fh,bin,256); close(fh);
+         printf("P55 code bin bytes=%d\n",(int)nb);
+@@ -1313,7 +1328,22 @@
            if(a0+a1+b0+b1+c2==60) printf("P74 -> PD1 placement-insensitive all-lands\n");
            else if(a0>0&&a1==0) printf("P74 -> PD2 placement-sensitive serialize-final\n");
            else if(b1<b0) printf("P74 -> PD3 prefix-required-at-offset\n");

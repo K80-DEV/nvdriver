@@ -1,0 +1,66 @@
+# gr-bridged v2: resident GR compute bridge on nvidia_rs.ko (parked probe74 spine).
+# Installed by `make install` (contrib/gr-bridged); edit /etc/default/gr-bridged, not this file.
+[Unit]
+Description=gr-bridged v2 resident GR compute bridge (nvidia_rs.ko)
+Documentation=file:/opt/gr-bridged/docs/PROTOCOL.md
+After=systemd-modules-load.service
+ConditionPathExists=/dev/nvidia-rs-rmapi-ctl
+
+[Service]
+# READY=1 is sent only after the spine reached PD1, parked, and finished the warm-up.
+Type=notify
+NotifyAccess=main
+EnvironmentFile=-/etc/default/gr-bridged
+Environment=GR_PARK=1
+ExecStart=/opt/gr-bridged/bin/gr-spine
+# Bring-up (channels, PD1 validation arms, warm-up) runs before READY.
+TimeoutStartSec=180
+# SIGTERM -> DRAIN; exits when in-flight work lands (or at once from FAULT).
+KillSignal=SIGTERM
+TimeoutStopSec=60
+# Pings stop while HEALTH is not ok (engine FAULT after a TIMEOUT escalation), so systemd
+# restarts the unit. Restart is the backlog's normal path (Restart=always, RestartSec=5); see
+# docs/M6-WEDGE.md for what the teardown does to the runtime kthread.
+WatchdogSec=60
+Restart=always
+RestartSec=5
+# Exit 75: another engine owner holds /run/gr-bridged/engine.lock. Do not fight it.
+RestartPreventExitStatus=75
+RuntimeDirectory=gr-bridged
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=no
+UMask=0007
+
+# --- hardening (N9) ---
+# The spine opens /dev/nvidia-rs-* and maps GPU memory, so it runs as root; everything that
+# does not need root privileges is taken away.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/run/gr-bridged
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=CAP_SYS_RAWIO CAP_IPC_LOCK CAP_CHOWN CAP_DAC_OVERRIDE
+# Not set, on purpose:
+#  - MemoryDenyWriteExecute: harmless for the daemon, but kept off until the spine is run
+#    under it once (UNTESTED combination with the driver's mmap paths).
+#  - DevicePolicy=closed: the /dev/nvidia-rs-* majors are dynamic; a DeviceAllow list
+#    needs their /proc/devices names verified on the rig first.
+# Resource notes: the daemon's own footprint is ~2 MiB RSS; GPU-visible sysmem (896 KiB) is
+# charged to the driver's per-GPU budget, not to this cgroup, so MemoryMax does not bound it.
+MemoryMax=256M
+TasksMax=8
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+# /etc/default/gr-bridged: options for the gr-bridged v2 spine (read by the unit).
+# Engine options (see docs/): --max-k (2 certified; 4 experimental), --poll-ms (50 default,
+# 25 target), --watch-ms, --grace-ms, --warmup (N5, default 3), --workers (1..8),
+# --group=NAME (socket group; socket mode is 0660).
+GR_OPTS="--max-k=2 --poll-ms=50 --warmup=3"
+# GR_SOCK=/run/gr-bridged/control.sock
+# GR_LOCK=/run/gr-bridged/engine.lock
+# GR_CODE_BIN=/opt/gr-bridged/spine/native_hello_sm70.bin

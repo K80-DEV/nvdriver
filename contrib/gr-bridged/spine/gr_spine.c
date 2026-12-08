@@ -9,6 +9,12 @@
 
 static int g_lockfd = -1;
 
+const char *gr_spine_code_bin(void)
+{
+    const char *p = getenv("GR_CODE_BIN");
+    return p && *p ? p : GR_CODE_BIN_DEFAULT;
+}
+
 int gr_park_requested(void)
 {
     const char *p = getenv("GR_PARK");

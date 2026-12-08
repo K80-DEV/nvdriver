@@ -1,10 +1,11 @@
 # The GR_PARK spine (hardware backend)
 
-`spine/rmapi_probe74.c` is the certified probe74 source, byte for byte (`sha256 3ddd2333…`, checked on every build). `spine/gr_park.patch` adds three `#ifdef GR_PARK_SPINE` hunks, and nothing else changes:
+`spine/rmapi_probe74.c` is the certified probe74 source, byte for byte (`sha256 3ddd2333…`, checked on every build). `spine/gr_park.patch` adds `#ifdef GR_PARK_SPINE` hunks, and nothing else changes:
 
 1. **Preflight, at the top of `main()`:** with `GR_PARK=1`, take the engine lock before the control node or any GPU node is opened. If another owner holds it, exit 75.
 2. **Fence helper:** `__sync_synchronize(); sfence();`, the pair probe74 uses after every store group.
-3. **Park, after the round-68 ARMS verdict:** only when the verdict is PD1 (all 60 arms landed), hand the live channel-3 mappings to `gr_spine_park()`. That runs the v2 engine and socket until DRAINED or SIGTERM, then returns into probe74's normal free chain. Any other verdict prints `PARK refused` and tears down as before.
+3. **Kernel code path:** `gr_spine_code_bin()` (`$GR_CODE_BIN`, default `/opt/gr-bridged/spine/native_hello_sm70.bin`) instead of the hardcoded `/tmp/native_hello_sm70.bin`, following the /opt-not-/tmp deploy rule in ledger §89 (added in the packaging branch).
+4. **Park, after the round-68 ARMS verdict:** only when the verdict is PD1 (all 60 arms landed), hand the live channel-3 mappings to `gr_spine_park()`. That runs the v2 engine and socket until DRAINED or SIGTERM, then returns into probe74's normal free chain. Any other verdict prints `PARK refused` and tears down as before.
 
 The engine writes through `gp_entry_kernel()` and `write_qmd()` from probe74 itself, passed as function pointers. The window words are probe74's `W74_FULL` words. No hardware encoding is re-derived in `lib/`.
 

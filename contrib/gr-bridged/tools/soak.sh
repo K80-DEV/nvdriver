@@ -8,6 +8,8 @@
 #     one poll grain of the first chunk;
 #   - kernel-log delta: zero new lines that grclassify rates alert or escalate (with --dmesg);
 #   - estate stays run (no wedge before teardown).
+# SOAK_RSS_CHECK=0 disables the RSS rule (sanitizer builds: ASan's quarantine grows RSS by
+# design; LeakSanitizer reports real leaks at exit instead).
 #   usage: soak.sh [-s SOCK] [-p DAEMON_PID] [--dmesg] TOTAL CHUNK K
 set -eu
 SOCK=/run/gr-bridged/control.sock; DPID=; DMESG=0
@@ -57,7 +59,7 @@ while [ $done_n -lt "$TOTAL" ]; do
     if [ $chunk = 1 ]; then rss_first=$r; fd0=$f; p50_0=$p50; else
         [ "$f" = "$fd0" ] || { echo "drift: fds $fd0 -> $f"; rc=1; }
         if [ -z "$rss0" ] && [ $((done_n * 2)) -ge "$TOTAL" ]; then rss0=$r
-        elif [ -n "$rss0" ] && [ "$r" != - ] && [ "$r" -gt "$rss0" ]; then echo "drift: rss $rss0 -> $r kB after midpoint"; rc=1; fi
+        elif [ "${SOAK_RSS_CHECK:-1}" = 1 ] && [ -n "$rss0" ] && [ "$r" != - ] && [ "$r" -gt "$rss0" ]; then echo "drift: rss $rss0 -> $r kB after midpoint"; rc=1; fi
         d=$((p50 - p50_0)); [ ${d#-} -le $((poll * 1000 + 1000)) ] || { echo "drift: p50 $p50_0 -> $p50 us"; rc=1; }
     fi
     [ $rc = 0 ] || break

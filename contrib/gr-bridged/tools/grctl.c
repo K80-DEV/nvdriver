@@ -18,7 +18,7 @@ static void usage(void)
             "  submit [COUNT [PAYLOAD]]   queue COUNT probe jobs, print first ticket\n"
             "  reap TICKET                one non-blocking reap\n"
             "  wait TICKET                reap until DONE/LOST (timeout -t)\n"
-            "  status | health\n"
+            "  status | health | metrics  (metrics: Prometheus text, N1)\n"
             "  drain [--force]\n"
             "  raw VERB                   send an empty request with an arbitrary verb\n"
             "  soak N [K]                 N cycles: submit K, reap all; exit 0 iff no undeclared loss\n");
@@ -166,6 +166,35 @@ int main(int argc, char **argv)
         rc = gr_client_call(fd, GR_V_STATUS, NULL, 0, &s, sizeof s, T);
         if (rc == GR_RC_OK)
             print_status(&s);
+    } else if (!strcmp(argv[0], "metrics")) {
+        /* N1: Prometheus text exposition (for a node_exporter textfile collector) */
+        static const char *d[] = {"ok", "expected", "retry", "session", "watchdog", "unknown"};
+        struct gr_status_rep s;
+        int i;
+        rc = gr_client_call(fd, GR_V_STATUS, NULL, 0, &s, sizeof s, T);
+        if (rc == GR_RC_OK) {
+            printf("# TYPE gr_bridged_state gauge\ngr_bridged_state{estate=\"%s\"} 1\n", gr_estate_name(s.estate));
+            printf("# TYPE gr_bridged_jobs_total counter\n");
+            printf("gr_bridged_jobs_total{result=\"submitted\"} %llu\n", (unsigned long long)s.submitted);
+            printf("gr_bridged_jobs_total{result=\"completed\"} %llu\n", (unsigned long long)s.completed);
+            printf("gr_bridged_jobs_total{result=\"lost\"} %llu\n", (unsigned long long)s.lost);
+            printf("gr_bridged_jobs_total{result=\"rawmiss\"} %llu\n", (unsigned long long)s.rawmiss);
+            printf("# TYPE gr_bridged_bells_total counter\ngr_bridged_bells_total %llu\n", (unsigned long long)s.bells);
+            printf("# TYPE gr_bridged_faults_total counter\n");
+            printf("gr_bridged_faults_total{level=\"alert\"} %llu\n", (unsigned long long)s.alert_alert);
+            printf("gr_bridged_faults_total{level=\"escalate\"} %llu\n", (unsigned long long)s.alert_escalate);
+            for (i = 0; i < 6; i++)
+                printf("gr_bridged_disposition_total{disp=\"%s\"} %llu\n", d[i], (unsigned long long)s.disp[i]);
+            printf("# TYPE gr_bridged_latency_us gauge\n");
+            printf("gr_bridged_latency_us{q=\"0.5\"} %u\ngr_bridged_latency_us{q=\"0.99\"} %u\n", s.lat_p50_us,
+                   s.lat_p99_us);
+            printf("gr_bridged_latency_us{q=\"1\"} %u\n", s.lat_max_us);
+            printf("# TYPE gr_bridged_queue gauge\ngr_bridged_queue{state=\"queued\"} %u\n", s.queued);
+            printf("gr_bridged_queue{state=\"inflight\"} %u\ngr_bridged_queue{state=\"unreaped\"} %u\n", s.inflight,
+                   s.unreaped);
+            printf("gr_bridged_short_batches_total %llu\ngr_bridged_unknown_verbs_total %llu\n",
+                   (unsigned long long)s.short_batches, (unsigned long long)s.unknown_verbs);
+        }
     } else if (!strcmp(argv[0], "health")) {
         struct gr_health_rep h;
         rc = gr_client_call(fd, GR_V_HEALTH, NULL, 0, &h, sizeof h, T);

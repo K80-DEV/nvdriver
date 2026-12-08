@@ -11,6 +11,7 @@ struct gr_daemon_opts {
     const char *lock;
     unsigned mode;
     unsigned drain_timeout_ms; /* SIGTERM: wait this long for in-flight work */
+    const char *group;         /* socket group (chgrp after bind), NULL = keep */
     struct gr_engine_cfg cfg;
 };
 
