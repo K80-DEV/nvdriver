@@ -35,6 +35,8 @@ test: $(TESTS:%=$(BUILD)/%) $(BINS) spine
 	@set -e; for t in $(TESTS); do $(BUILD)/$$t; done
 	sh tests/soak_cli.sh $(BUILD)
 	sh tests/soak_drift.sh $(BUILD)
+	sh tests/test_dstate.sh
+	sh tests/restart_sim.sh $(BUILD)
 $(BUILD)/spine/rmapi_probe74_park.c: spine/rmapi_probe74.c spine/rmapi_probe74.c.sha256 spine/gr_park.patch | $(BUILD)
 	cd spine && sha256sum -c --quiet rmapi_probe74.c.sha256
 	mkdir -p $(BUILD)/spine
