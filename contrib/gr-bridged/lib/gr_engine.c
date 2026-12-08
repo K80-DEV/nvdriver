@@ -219,14 +219,13 @@ void gr_engine_status(const struct gr_engine *e, uint64_t now_us, struct gr_stat
     for (i = 0; i <= GR_DISP_UNKNOWN; i++)
         r->disp[i] = e->tally.by_disp[i];
     if (n) {
-        uint32_t *s = malloc(n * sizeof *s);
-        if (s) {
-            memcpy(s, e->lat, n * sizeof *s);
-            qsort(s, n, sizeof *s, cmp_u32);
-            r->lat_p50_us = s[(n - 1) / 2];
-            r->lat_p99_us = s[(uint64_t)(n - 1) * 99 / 100];
-            free(s);
-        }
+        /* fixed scratch: the engine is single-owner and single-threaded, and a heap buffer
+         * that grows with the sample count shows up as RSS drift in the M4 soak */
+        static uint32_t sorted[GR_LAT_RING];
+        memcpy(sorted, e->lat, n * sizeof sorted[0]);
+        qsort(sorted, n, sizeof sorted[0], cmp_u32);
+        r->lat_p50_us = sorted[(n - 1) / 2];
+        r->lat_p99_us = sorted[(uint64_t)(n - 1) * 99 / 100];
     }
     r->lat_max_us = e->lat_max;
     r->warmup_done = e->cfg.warmup - e->warm_left;
