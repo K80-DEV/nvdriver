@@ -48,6 +48,9 @@ struct gr_class gr_classify_status(enum gr_op op, uint32_t what, uint32_t status
     case GR_ST_TIMEOUT:
         /* backlog Watch: any TIMEOUT post-certification is escalation (census: zero in corpus) */
         return mk(GR_ALERT_ESCALATE, GR_DISP_WATCHDOG, "TIMEOUT: completion missing after watch + grace");
+    case GR_ST_ABORTED:
+        /* daemon-side: the job was dropped before its bell, nothing reached the GPU */
+        return mk(GR_ALERT_ALERT, GR_DISP_SESSION, "aborted before dispatch (forced DRAIN or engine FAULT)");
     case GR_ST_IOCTL_FAIL:
     case GR_ST_UNTOUCHED:
         /* census D: rc=-1 errno=22 status=dddddddd = wrong fd routing, not transient */

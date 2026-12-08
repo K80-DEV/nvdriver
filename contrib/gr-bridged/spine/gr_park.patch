@@ -1,0 +1,57 @@
+--- a/rmapi_probe74.c
++++ b/rmapi_probe74.c
+@@ -22,6 +22,9 @@
+ #include <sys/mman.h>
+ #include <time.h>
+ #include <unistd.h>
++#ifdef GR_PARK_SPINE
++#include "gr_spine.h"
++#endif
+ 
+ #define CTL_NODE "/dev/nvidia-rs-rmapi-ctl"
+ #define ESC(nr,size) _IOC(_IOC_READ|_IOC_WRITE,'F',(nr),(size))
+@@ -60,6 +63,9 @@
+ #define CMD_EVICT_CTX         0x2080012cu
+ 
+ static inline void sfence(void){ asm volatile("sfence":::"memory"); }
++#ifdef GR_PARK_SPINE
++static void gr_spine_fence(void){ __sync_synchronize(); sfence(); }
++#endif
+ #define SUBCH_CE 4u
+ #define M_SET_OBJECT 0u
+ #define M_SEM_A 0x240u
+@@ -223,6 +229,10 @@
+     if(!(seed>>32))seed|=0x10000000ull;
+     if(!(seed&0xffffffffull))seed|=1;
+     const uint32_t pay_lo=(uint32_t)(seed^0x00C0FFEEull);
++#ifdef GR_PARK_SPINE
++    /* gr-bridged: one engine owner per GPU, decided before any node is opened */
++    if(gr_spine_preflight()==-1) return 75;
++#endif
+ 
+     printf("P55 start pid=%d seed=%016llx payload_word=%08x\n",
+            (int)getpid(),(unsigned long long)seed,pay_lo);
+@@ -1313,7 +1323,22 @@
+           if(a0+a1+b0+b1+c2==60) printf("P74 -> PD1 placement-insensitive all-lands\n");
+           else if(a0>0&&a1==0) printf("P74 -> PD2 placement-sensitive serialize-final\n");
+           else if(b1<b0) printf("P74 -> PD3 prefix-required-at-offset\n");
+-          else printf("P74 -> MIXED see ARMS breakdown\n"); } }
++          else printf("P74 -> MIXED see ARMS breakdown\n");
++#ifdef GR_PARK_SPINE
++          /* gr-bridged v2: park only on a clean PD1 verdict; otherwise fall through to teardown */
++          if(gr_park_requested()){
++            if(a0+a1+b0+b1+c2==60){
++              struct gr_spine_args ga; memset(&ga,0,sizeof ga);
++              ga.pb3=mpb3; ga.ring3=mring3; ga.userd3=mud3; ga.win=mwin; ga.qmd=mqmd; ga.comp9=mcomp9;
++              ga.chid3=chid3; ga.va_pb3=VA_PB3; ga.va_qmd=VA_QMD; ga.va_comp9=VA_COMP9;
++              ga.va_code=VA_CODE; ga.va_cst=VA_CST; ga.va_out=VA_OUT;
++              ga.gp_entry=gp_entry_kernel; ga.write_qmd=write_qmd; ga.fence=gr_spine_fence;
++              printf("P74 -> PARK serving (fds held)\n"); fflush(stdout);
++              printf("P74 PARK exit rc=%d\n",gr_spine_park(&ga));
++            } else printf("P74 -> PARK refused: arms verdict not PD1\n");
++          }
++#endif
++        } }
+       dumpw("userd post",(const void*)mud,0xC0);
+       dumpw("sem page post words0-3",(const void*)msem,16);
+       dumpw("sem2 page post words0-3",(const void*)msem2,16);

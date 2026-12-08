@@ -37,6 +37,7 @@ enum gr_phase { GR_PHASE_RUN = 0, GR_PHASE_TEARDOWN };
 #define GR_ST_TIMEOUT 0x7fff0001u   /* completion missing after watch + grace */
 #define GR_ST_IOCTL_FAIL 0xffffffffu /* ioctl() itself failed (probe convention do_alloc/do_free) */
 #define GR_ST_UNTOUCHED 0xddddddddu  /* status word never written back (census rc=-1 errno=22 case) */
+#define GR_ST_ABORTED 0x7fff0002u   /* never dispatched: forced DRAIN or engine FAULT */
 
 /* RM codes seen in the campaign (r13-rc-census.md sections A/B). */
 #define GR_RM_NOT_READY 0x1bu
