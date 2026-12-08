@@ -27,7 +27,7 @@ MANIFEST = $(DESTDIR)$(PREFIX)/MANIFEST.sha256
 INST_BINS = gr-spine grd-sim grctl grclassify grbudget
 INST_TOOLS = tools/soak.sh tools/accept_batch.sh tools/poll_bench.sh tools/dstate_check.sh tools/restart_cycle.sh
 INST_DOCS = docs/PROTOCOL.md docs/SPINE.md docs/BATCHING.md docs/POLL.md docs/SOAK.md docs/WORKERS.md \
-            docs/M6-WEDGE.md docs/PACKAGING.md
+            docs/M6-WEDGE.md docs/PACKAGING.md docs/SCALING.md
 
 .PHONY: all test clean spine install uninstall verify
 all: $(BUILD)/libgrd.a $(BINS)

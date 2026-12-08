@@ -1,0 +1,56 @@
+# DESIGN DRAFT (M11), not installed by `make install` and never run.
+# One gr-bridged instance per card. The instance name is the card's PCI address as RM reports it
+# (`systemctl start gr-bridged@0000:01:00.0`; `systemd-escape` leaves such a name unchanged).
+# %I is passed to the spine as GR_CARD.
+[Unit]
+Description=gr-bridged v2 for card %I (nvidia_rs.ko)
+Documentation=file:/opt/gr-bridged/docs/SCALING.md
+After=systemd-modules-load.service
+ConditionPathExists=/dev/nvidia-rs-rmapi-ctl
+
+[Service]
+Type=notify
+NotifyAccess=main
+EnvironmentFile=-/etc/default/gr-bridged
+EnvironmentFile=-/etc/default/gr-bridged@%i
+Environment=GR_PARK=1
+Environment=GR_CARD=%I
+Environment=GR_SOCK=/run/gr-bridged/%i/control.sock
+Environment=GR_LOCK=/run/gr-bridged/%i/engine.lock
+ExecStart=/opt/gr-bridged/bin/gr-spine
+TimeoutStartSec=180
+KillSignal=SIGTERM
+TimeoutStopSec=60
+WatchdogSec=60
+Restart=always
+RestartSec=5
+RestartPreventExitStatus=75 78
+# Each instance owns its own subdirectory; the parent is shared and must not be removed while
+# another instance runs.
+RuntimeDirectory=gr-bridged/%i
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=no
+UMask=0007
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/run/gr-bridged/%i
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=CAP_SYS_RAWIO CAP_IPC_LOCK CAP_CHOWN CAP_DAC_OVERRIDE
+MemoryMax=256M
+TasksMax=8
+
+[Install]
+WantedBy=multi-user.target
