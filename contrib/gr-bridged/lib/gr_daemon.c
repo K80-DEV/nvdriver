@@ -138,7 +138,8 @@ int gr_daemon_run(const struct gr_daemon_opts *o, const struct gr_hw_view *v)
             term_at = gr_now_us();
             fprintf(stderr, "gr-bridged: SIGTERM: draining queued=%u inflight=%u\n", d.queued, d.inflight);
         }
-        if (gr_server_step(&s, term_at ? 100 : 1000) < 0) {
+        /* idle: one wake-up per minute at most (signals interrupt poll() anyway) */
+        if (gr_server_step(&s, term_at ? 100 : 60000) < 0) {
             rc = 1;
             break;
         }

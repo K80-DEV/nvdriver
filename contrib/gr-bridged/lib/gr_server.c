@@ -97,7 +97,9 @@ size_t gr_server_handle(struct gr_server *s, uint32_t client, const void *req, s
             return reply(rep, &h, GR_RC_BAD_MSG, NULL, 0);
         }
         memcpy(&q, pl, sizeof q);
-        gr_engine_tick(s->e, now); /* report the freshest state */
+        /* REAP reports the engine's last poll; it does not poll the hardware itself, so the
+         * poll grain alone sets detection latency and clients cannot hammer the completion
+         * frame by reaping in a tight loop (M3). */
         rc = gr_engine_reap(s->e, client, q.ticket, &r);
         return reply(rep, &h, rc, &r, sizeof r);
     }

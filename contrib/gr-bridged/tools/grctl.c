@@ -68,9 +68,14 @@ static int reap_wait(int fd, uint32_t t, struct gr_reap_rep *r)
     }
 }
 
+/* latency histogram buckets (ms upper bounds) for M3 */
+static const unsigned hist_ms[] = {5, 10, 25, 50, 100, 200, 0xffffffffu};
+#define NHIST (sizeof hist_ms / sizeof hist_ms[0])
+
 static int soak(int fd, unsigned long n, unsigned k)
 {
-    unsigned long c, done = 0, lost = 0, bad = 0;
+    unsigned long c, done = 0, lost = 0, bad = 0, hist[NHIST] = {0};
+    unsigned j;
     for (c = 0; c < n; c++) {
         struct gr_submit_req q = {GR_KIND_PROBE, (uint32_t)(0x5a000001u ^ (c << 4)), k, 0};
         struct gr_submit_rep sr;
@@ -90,8 +95,14 @@ static int soak(int fd, unsigned long n, unsigned k)
                 printf("cycle=%lu ticket=%u reap rc=%d\n", c, t, rc);
                 return 1;
             }
-            if (r.state == GR_T_DONE && r.payload == (q.payload_ref | 1u))
+            if (r.state == GR_T_DONE && r.payload == (q.payload_ref | 1u)) {
                 done++;
+                for (j = 0; j < NHIST; j++)
+                    if (r.latency_us / 1000 < hist_ms[j]) {
+                        hist[j]++;
+                        break;
+                    }
+            }
             else if (r.state == GR_T_LOST)
                 lost++, print_reap(&r);
             else
@@ -99,6 +110,13 @@ static int soak(int fd, unsigned long n, unsigned k)
         }
     }
     printf("soak cycles=%lu k=%u done=%lu lost_declared=%lu undeclared=%lu\n", n, k, done, lost, bad);
+    printf("hist_ms");
+    for (j = 0; j < NHIST; j++)
+        if (hist_ms[j] == 0xffffffffu)
+            printf(" >=%u:%lu", hist_ms[j - 1], hist[j]);
+        else
+            printf(" <%u:%lu", hist_ms[j], hist[j]);
+    printf("\n");
     return bad ? 1 : 0;
 }
 

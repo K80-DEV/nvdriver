@@ -10,7 +10,7 @@ void gr_engine_cfg_defaults(struct gr_engine_cfg *c)
 {
     memset(c, 0, sizeof *c);
     c->max_k = 2; /* K=2 is the silicon-certified batch (probe74 arm C, 20/20); K=4 is offline-only */
-    c->poll_ms = 50;
+    c->poll_ms = GR_POLL_MS_DEFAULT;
     c->watch_ms = 12000; /* probe74: 120 passes x 100 ms */
     c->grace_ms = 8000;  /* probe70 grace */
     c->warmup = 3;
@@ -29,7 +29,7 @@ const char *gr_engine_cfg_check(const struct gr_engine_cfg *c, const struct gr_h
     uint64_t arena;
     if (c->max_k < 1 || c->max_k > GR_K_MAX)
         return "max_k must be 1..4";
-    if (c->poll_ms < 1 || c->poll_ms > 1000)
+    if (c->poll_ms < GR_POLL_MS_MIN || c->poll_ms > GR_POLL_MS_MAX)
         return "poll_ms must be 1..1000";
     if (c->watch_ms < c->poll_ms)
         return "watch_ms below poll_ms";
@@ -297,6 +297,7 @@ static unsigned poll_batch(struct gr_engine *e, uint64_t now_us, int late)
         }
     }
     e->b.t_last_poll_us = now_us;
+    e->polls++;
     return left;
 }
 
@@ -343,8 +344,10 @@ static int start_batch(struct gr_engine *e, uint64_t now_us)
         for (i = 0; i < n; i++)
             t[i] = gr_ticket_find(&e->tickets, e->q[(e->q_head + i) % GR_QUEUE_CAP]);
     }
-    if (gr_hw_ring_free(e->v) < n)
+    if (gr_hw_ring_free(e->v) < n) {
+        e->publish_stalled = 1;
         goto undo;
+    }
     frame = e->win_next % e->cfg.win_frames;
     for (i = 0; i < n; i++) {
         m[i].win_off = e->cfg.win_first + (frame * e->cfg.max_k + i) * e->cfg.win_stride;
@@ -355,8 +358,11 @@ static int start_batch(struct gr_engine *e, uint64_t now_us)
     if (e->v->sync)
         e->v->sync(e->v->ctx, now_us);
     e->b.get_pre = gr_hw_get(e->v);
-    if (gr_hw_publish(e->v, m, n))
+    if (gr_hw_publish(e->v, m, n)) {
+        e->publish_stalled = 1;
         goto undo;
+    }
+    e->publish_stalled = 0;
     e->win_next++;
     e->qmd_next = (e->qmd_next + n) % e->cfg.qmd_count;
     e->comp_next = (e->comp_next + n) % e->cfg.comp_count;
@@ -391,10 +397,16 @@ undo:
 int gr_engine_tick(struct gr_engine *e, uint64_t now_us)
 {
     int changed = 0;
+    e->ticks++;
     if (e->b.n) {
         uint64_t since = now_us - e->b.t_bell_us;
         uint64_t watch = (uint64_t)e->cfg.watch_ms * 1000, grace = (uint64_t)e->cfg.grace_ms * 1000;
-        unsigned left = poll_batch(e, now_us, since > watch);
+        uint64_t grain = (uint64_t)e->cfg.poll_ms * 1000;
+        unsigned left;
+        /* the grain is a promise: requests arriving between polls do not trigger extra reads */
+        if (now_us - e->b.t_last_poll_us < grain && since < watch + grace)
+            goto dispatch;
+        left = poll_batch(e, now_us, since > watch);
         if (left == 0) {
             end_batch(e, 0);
             changed = 1;
@@ -419,6 +431,7 @@ int gr_engine_tick(struct gr_engine *e, uint64_t now_us)
             changed = 1;
         }
     }
+dispatch:
     if (!e->b.n && e->estate != GR_E_FAULT && e->estate != GR_E_DRAINED)
         changed |= start_batch(e, now_us);
     if (e->estate == GR_E_STARTING && e->warm_left == 0 && e->b.n == 0) {
@@ -444,6 +457,6 @@ int gr_engine_wait_ms(const struct gr_engine *e, uint64_t now_us)
     if (e->estate == GR_E_FAULT || e->estate == GR_E_DRAINED)
         return -1;
     if (e->q_len || e->warm_left)
-        return 0;
+        return e->publish_stalled ? (int)e->cfg.poll_ms : 0; /* never spin on a full ring */
     return -1;
 }

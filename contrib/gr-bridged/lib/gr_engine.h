@@ -13,6 +13,12 @@
 
 #define GR_QUEUE_CAP 1024u
 #define GR_LAT_RING 1024u
+/* Poll grain (M3): default 50 ms, target <= 25 ms on hardware. Each poll is a handful of
+ * uncached 8-byte reads, so the grain costs wake-ups, not bus traffic; an idle engine does
+ * not poll at all (gr_engine_wait_ms() returns -1 and the server sleeps in poll()). */
+#define GR_POLL_MS_DEFAULT 50u
+#define GR_POLL_MS_MIN 1u
+#define GR_POLL_MS_MAX 1000u
 
 struct gr_engine_cfg {
     uint32_t max_k;     /* members per bell, 1..4 */
@@ -48,6 +54,8 @@ struct gr_engine {
     uint32_t estate;
     uint32_t qmd_next, comp_next, win_next;
     uint32_t warm_left, fallback_left;
+    int publish_stalled; /* last start_batch could not publish (ring full): back off, do not spin */
+    uint64_t ticks, polls;
     uint64_t t_start_us, t_progress_us;
     struct gr_tally tally;
     uint64_t submitted, completed, lost, rawmiss, batches, bells, short_batches, get_mismatch;
