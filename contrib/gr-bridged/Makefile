@@ -5,9 +5,9 @@ CFLAGS ?= -O2 -g
 CFLAGS += -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2
 BUILD ?= build
 LIB_SRCS := lib/gr_taxonomy.c lib/gr_proto.c lib/gr_tickets.c lib/gr_hw.c lib/gr_sim.c \
-            lib/gr_engine.c lib/gr_server.c lib/gr_client.c lib/gr_daemon.c
-TESTS := test_taxonomy test_proto test_engine test_server test_batch test_poll test_soak
-BINS := $(BUILD)/grd-sim $(BUILD)/grctl $(BUILD)/grclassify
+            lib/gr_engine.c lib/gr_server.c lib/gr_client.c lib/gr_daemon.c lib/gr_budget.c
+TESTS := test_taxonomy test_proto test_engine test_server test_batch test_poll test_soak test_workers
+BINS := $(BUILD)/grd-sim $(BUILD)/grctl $(BUILD)/grclassify $(BUILD)/grbudget
 TEST_LDLIBS := -lpthread
 
 # The spine is the certified probe74 source, verbatim (checked by sha256), plus gr_park.patch.
@@ -26,6 +26,8 @@ $(BUILD)/test_%: tests/test_%.c $(BUILD)/libgrd.a tests/gr_test.h
 $(BUILD)/grd-sim: daemon/grd_sim.c $(BUILD)/libgrd.a
 	$(CC) $(CFLAGS) -o $@ $< $(BUILD)/libgrd.a
 $(BUILD)/grclassify: tools/grclassify.c $(BUILD)/libgrd.a
+	$(CC) $(CFLAGS) -o $@ $< $(BUILD)/libgrd.a
+$(BUILD)/grbudget: tools/grbudget.c $(BUILD)/libgrd.a
 	$(CC) $(CFLAGS) -o $@ $< $(BUILD)/libgrd.a
 $(BUILD)/grctl: tools/grctl.c $(BUILD)/libgrd.a
 	$(CC) $(CFLAGS) -o $@ $< $(BUILD)/libgrd.a

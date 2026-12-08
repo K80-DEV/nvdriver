@@ -59,8 +59,9 @@ struct gr_submit_req {
     uint32_t kind;        /* enum gr_kind; anything else -> GR_RC_BAD_KIND */
     uint32_t payload_ref; /* GR_KIND_PROBE: payload word the kernel writes; bit 0 forced to 1 */
     uint32_t count;       /* 1..GR_SUBMIT_MAX_COUNT jobs, tickets first..first+count-1 */
-    uint32_t flags;       /* reserved, 0 */
+    uint32_t flags;       /* bits 0..7: worker + 1 (0 = automatic: client id % workers) */
 };
+#define GR_SUBMIT_WORKER(flags) ((flags) & 0xffu)
 struct gr_submit_rep {
     uint32_t first_ticket; /* never 0; tickets are consecutive mod 2^32, skipping 0 */
     uint32_t count;
@@ -110,6 +111,8 @@ struct gr_status_rep {
     uint64_t get_mismatch;  /* groups whose GP_GET advanced by != members (probe74 GETDELTA) */
     uint32_t fallback_left; /* bells still forced to K=1 after a short group */
     uint32_t pad0;
+    /* appended in M5 */
+    uint64_t worker_completed[8];
 };
 
 struct gr_drain_req {

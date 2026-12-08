@@ -11,7 +11,8 @@
 
 #include <stdint.h>
 
-#define GR_QUEUE_CAP 1024u
+#define GR_QUEUE_CAP 1024u   /* per worker */
+#define GR_WORKERS_MAX 8u
 #define GR_LAT_RING 1024u
 /* Poll grain (M3): default 50 ms, target <= 25 ms on hardware. Each poll is a handful of
  * uncached 8-byte reads, so the grain costs wake-ups, not bus traffic; an idle engine does
@@ -31,6 +32,18 @@ struct gr_engine_cfg {
     uint32_t win_first, win_stride;  /* window arena in the pushbuffer frame */
     uint32_t win_frames;             /* arena rotation depth (>= 2) */
     uint32_t fallback_batches;       /* after a K>1 batch misses, run this many at K=1 */
+    uint32_t workers;                /* M5: logical submitters with private sub-arenas, 1..8 */
+};
+
+/* One worker = a private slice of the QMD slots, completion slots and window arena, plus its
+ * own FIFO. All workers share the one channel; groups are formed from one worker at a time
+ * and published one group per bell, round-robin, so ring discipline stays serial. */
+struct gr_worker {
+    uint32_t q[GR_QUEUE_CAP];
+    uint32_t head, len;
+    uint32_t qmd_first, qmd_count, comp_first, comp_count, win_first;
+    uint32_t qmd_next, comp_next, win_next;
+    uint64_t submitted, completed, bells;
 };
 
 void gr_engine_cfg_defaults(struct gr_engine_cfg *c);
@@ -41,18 +54,19 @@ struct gr_engine {
     struct gr_engine_cfg cfg;
     const struct gr_hw_view *v;
     struct gr_tickets tickets;
-    uint32_t q[GR_QUEUE_CAP];
-    uint32_t q_head, q_len;
+    struct gr_worker w[GR_WORKERS_MAX];
+    uint32_t q_len; /* all workers */
+    uint32_t rr;    /* next worker to consider */
     struct {
         unsigned n;
         uint32_t id[GR_K_MAX];
         int fin[GR_K_MAX];
         uint64_t t_bell_us, t_last_poll_us;
         uint32_t get_pre;
+        uint32_t worker;
         int qd_err; /* a member was late (RAWMISS) or missing: queue-depth error */
     } b;
     uint32_t estate;
-    uint32_t qmd_next, comp_next, win_next;
     uint32_t warm_left, fallback_left;
     int publish_stalled; /* last start_batch could not publish (ring full): back off, do not spin */
     uint64_t ticks, polls;
@@ -65,7 +79,11 @@ struct gr_engine {
 };
 
 int gr_engine_init(struct gr_engine *e, const struct gr_engine_cfg *cfg, const struct gr_hw_view *v, uint64_t now_us);
-/* Queue count jobs. On GR_RC_OK *first is the first ticket. All-or-nothing. */
+/* Queue count jobs on worker `worker` (0..workers-1; GR_WORKER_AUTO = owner % workers).
+ * On GR_RC_OK *first is the first ticket. All-or-nothing. */
+#define GR_WORKER_AUTO 0xffffffffu
+int gr_engine_submit_w(struct gr_engine *e, uint32_t owner, uint32_t worker, uint32_t kind, uint32_t payload,
+                       uint32_t count, uint32_t *first);
 int gr_engine_submit(struct gr_engine *e, uint32_t owner, uint32_t kind, uint32_t payload, uint32_t count, uint32_t *first);
 /* GR_RC_OK with rep filled; DONE/LOST tickets are released by the reap that reports them.
  * Only the submitting client may reap a ticket; anyone else gets GR_RC_NO_TICKET. */

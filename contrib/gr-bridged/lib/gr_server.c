@@ -80,7 +80,9 @@ size_t gr_server_handle(struct gr_server *s, uint32_t client, const void *req, s
             return reply(rep, &h, GR_RC_BAD_MSG, NULL, 0);
         }
         memcpy(&q, pl, sizeof q);
-        rc = gr_engine_submit(s->e, client, q.kind, q.payload_ref, q.count, &r.first_ticket);
+        rc = gr_engine_submit_w(s->e, client,
+                                GR_SUBMIT_WORKER(q.flags) ? GR_SUBMIT_WORKER(q.flags) - 1u : GR_WORKER_AUTO, q.kind,
+                                q.payload_ref, q.count, &r.first_ticket);
         if (rc == GR_RC_OK) {
             r.count = q.count;
             r.queued = s->e->q_len;

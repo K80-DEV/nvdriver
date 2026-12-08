@@ -46,6 +46,7 @@ int gr_daemon_opt(struct gr_daemon_opts *o, const char *a)
         {"--grace-ms=", offsetof(struct gr_engine_cfg, grace_ms)},
         {"--warmup=", offsetof(struct gr_engine_cfg, warmup)},
         {"--win-frames=", offsetof(struct gr_engine_cfg, win_frames)},
+        {"--workers=", offsetof(struct gr_engine_cfg, workers)},
     };
     size_t i;
     uint32_t v;
@@ -129,8 +130,8 @@ int gr_daemon_run(const struct gr_daemon_opts *o, const struct gr_hw_view *v)
     sigaction(SIGINT, &sa, NULL);
     signal(SIGPIPE, SIG_IGN);
     gr_server_init(&s, lfd, e, NULL);
-    fprintf(stderr, "gr-bridged: serving %s max_k=%u poll_ms=%u warmup=%u\n", o->sock, o->cfg.max_k,
-            o->cfg.poll_ms, o->cfg.warmup);
+    fprintf(stderr, "gr-bridged: serving %s max_k=%u poll_ms=%u warmup=%u workers=%u\n", o->sock, o->cfg.max_k,
+            o->cfg.poll_ms, o->cfg.warmup, o->cfg.workers);
     for (;;) {
         if (g_term && !term_at) {
             struct gr_drain_rep d;

@@ -28,6 +28,10 @@ if "$B/grd-sim" --socket="$D/other.sock" --lock="$LOCK" 2>"$D/second.log"; then
     echo "FAIL: second engine owner was allowed"; exit 1
 fi
 grep -q 'refusing a second owner' "$D/second.log"
+# M5: budget planner verdicts on this host
+"$B/grbudget" --workers=2 --max-k=2 | grep -q 'verdict=ok'
+"$B/grbudget" --workers=4 --max-k=2 | grep -q 'verdict=ok'
+if "$B/grbudget" --workers=8 --max-k=4 > /dev/null; then echo "FAIL: W=8 K=4 should not fit 60 QMD slots"; exit 1; fi
 kill -TERM $PID
 wait $PID
 grep -q 'exit estate=drained' "$D/grd.log"

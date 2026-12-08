@@ -22,13 +22,38 @@ void gr_engine_cfg_defaults(struct gr_engine_cfg *c)
     c->win_stride = GR_WIN_STRIDE_TESTED;
     c->win_frames = 2;
     c->fallback_batches = 16;
+    c->workers = 1;
+}
+
+/* Split the slot ranges and the window arena evenly; worker w gets the w-th slice. */
+static void split_workers(struct gr_engine *e)
+{
+    const struct gr_engine_cfg *c = &e->cfg;
+    uint32_t i, qn = c->qmd_count / c->workers, cn = c->comp_count / c->workers;
+    uint32_t arena = c->win_frames * c->max_k * c->win_stride;
+    for (i = 0; i < c->workers; i++) {
+        struct gr_worker *w = &e->w[i];
+        w->qmd_first = c->qmd_first + i * qn;
+        w->qmd_count = qn;
+        w->comp_first = c->comp_first + i * cn;
+        w->comp_count = cn;
+        w->win_first = c->win_first + i * arena;
+    }
 }
 
 const char *gr_engine_cfg_check(const struct gr_engine_cfg *c, const struct gr_hw_view *v)
 {
     uint64_t arena;
+    uint32_t per;
+    if (c->workers < 1 || c->workers > GR_WORKERS_MAX)
+        return "workers must be 1..8";
     if (c->max_k < 1 || c->max_k > GR_K_MAX)
         return "max_k must be 1..4";
+    per = c->max_k * (c->win_frames ? c->win_frames : 1); /* slots one worker needs so rotation never aliases */
+    if (c->qmd_count / c->workers < per)
+        return "QMD slots per worker below max_k * win_frames";
+    if (c->comp_count / c->workers < per)
+        return "completion slots per worker below max_k * win_frames";
     if (c->poll_ms < GR_POLL_MS_MIN || c->poll_ms > GR_POLL_MS_MAX)
         return "poll_ms must be 1..1000";
     if (c->watch_ms < c->poll_ms)
@@ -37,7 +62,7 @@ const char *gr_engine_cfg_check(const struct gr_engine_cfg *c, const struct gr_h
         return "window stride below the 256-byte floor";
     if (c->win_frames < 2)
         return "need >= 2 rotation frames";
-    arena = (uint64_t)c->win_frames * c->max_k * c->win_stride;
+    arena = (uint64_t)c->workers * c->win_frames * c->max_k * c->win_stride;
     if (c->win_first % 4 || c->win_first + arena > v->pb_bytes)
         return "window arena does not fit the pushbuffer frame";
     if (c->qmd_count < (uint64_t)c->max_k * c->win_frames ||
@@ -62,29 +87,44 @@ int gr_engine_init(struct gr_engine *e, const struct gr_engine_cfg *cfg, const s
     e->warm_left = cfg->warmup;
     e->estate = cfg->warmup ? GR_E_STARTING : GR_E_RUN;
     e->t_start_us = e->t_progress_us = now_us;
+    split_workers(e);
     return 0;
 }
 
-static int q_push(struct gr_engine *e, uint32_t id)
+static int q_push(struct gr_engine *e, uint32_t wi, uint32_t id)
 {
-    if (e->q_len == GR_QUEUE_CAP)
+    struct gr_worker *w = &e->w[wi];
+    if (w->len == GR_QUEUE_CAP)
         return -1;
-    e->q[(e->q_head + e->q_len) % GR_QUEUE_CAP] = id;
+    w->q[(w->head + w->len) % GR_QUEUE_CAP] = id;
+    w->len++;
     e->q_len++;
     return 0;
 }
 
-static uint32_t q_pop(struct gr_engine *e)
+static uint32_t q_pop(struct gr_engine *e, uint32_t wi)
 {
-    uint32_t id = e->q[e->q_head];
-    e->q_head = (e->q_head + 1) % GR_QUEUE_CAP;
+    struct gr_worker *w = &e->w[wi];
+    uint32_t id = w->q[w->head];
+    w->head = (w->head + 1) % GR_QUEUE_CAP;
+    w->len--;
     e->q_len--;
     return id;
 }
 
 int gr_engine_submit(struct gr_engine *e, uint32_t owner, uint32_t kind, uint32_t payload, uint32_t count, uint32_t *first)
 {
+    return gr_engine_submit_w(e, owner, GR_WORKER_AUTO, kind, payload, count, first);
+}
+
+int gr_engine_submit_w(struct gr_engine *e, uint32_t owner, uint32_t wi, uint32_t kind, uint32_t payload,
+                       uint32_t count, uint32_t *first)
+{
     uint32_t i;
+    if (wi == GR_WORKER_AUTO)
+        wi = owner % e->cfg.workers;
+    if (wi >= e->cfg.workers)
+        return GR_RC_BAD_MSG;
     if (kind != GR_KIND_PROBE)
         return GR_RC_BAD_KIND;
     if (count < 1 || count > GR_SUBMIT_MAX_COUNT)
@@ -93,7 +133,7 @@ int gr_engine_submit(struct gr_engine *e, uint32_t owner, uint32_t kind, uint32_
         return GR_RC_FAULT;
     if (e->estate == GR_E_DRAINING || e->estate == GR_E_DRAINED)
         return GR_RC_DRAINING;
-    if (e->q_len + count > GR_QUEUE_CAP || e->tickets.live + count > GR_TICKETS_CAP)
+    if (e->w[wi].len + count > GR_QUEUE_CAP || e->tickets.live + count > GR_TICKETS_CAP)
         return GR_RC_BUSY;
     /* all-or-nothing: make sure every slot the batch of tickets lands in is free */
     for (i = 0; i < count; i++) {
@@ -105,11 +145,13 @@ int gr_engine_submit(struct gr_engine *e, uint32_t owner, uint32_t kind, uint32_
     }
     for (i = 0; i < count; i++) {
         struct gr_ticket *t = gr_ticket_issue(&e->tickets, owner, payload);
-        if (!t || q_push(e, t->id))
+        if (!t || q_push(e, wi, t->id))
             return GR_RC_BUSY; /* unreachable after the checks above */
+        t->worker = wi;
         if (i == 0)
             *first = t->id;
         e->submitted++;
+        e->w[wi].submitted++;
     }
     return GR_RC_OK;
 }
@@ -157,11 +199,13 @@ static void mark_lost(struct gr_engine *e, struct gr_ticket *t, uint32_t status)
 
 static void abort_queue(struct gr_engine *e)
 {
-    while (e->q_len) {
-        struct gr_ticket *t = gr_ticket_find(&e->tickets, q_pop(e));
-        if (t)
-            mark_lost(e, t, GR_ST_ABORTED);
-    }
+    uint32_t wi;
+    for (wi = 0; wi < e->cfg.workers; wi++)
+        while (e->w[wi].len) {
+            struct gr_ticket *t = gr_ticket_find(&e->tickets, q_pop(e, wi));
+            if (t)
+                mark_lost(e, t, GR_ST_ABORTED);
+        }
 }
 
 void gr_engine_drain(struct gr_engine *e, uint32_t flags, struct gr_drain_rep *rep)
@@ -199,7 +243,9 @@ void gr_engine_status(const struct gr_engine *e, uint64_t now_us, struct gr_stat
     r->estate = e->estate;
     r->max_k = e->cfg.max_k;
     r->poll_ms = e->cfg.poll_ms;
-    r->workers = 1;
+    r->workers = e->cfg.workers;
+    for (i = 0; i < e->cfg.workers && i < GR_WORKERS_MAX; i++)
+        r->worker_completed[i] = e->w[i].completed;
     r->queued = e->q_len;
     r->inflight = e->b.n;
     for (i = 0; i < GR_TICKETS_CAP; i++)
@@ -263,6 +309,7 @@ static void finish_member(struct gr_engine *e, struct gr_ticket *t, uint64_t now
         e->rawmiss++;
     }
     e->completed++;
+    e->w[t->worker].completed++;
     e->t_progress_us = now_us;
     record_latency(e, (uint32_t)(now_us - t->t_bell_us > 0xffffffffu ? 0xffffffffu : now_us - t->t_bell_us));
     gr_tally_add(&e->tally, gr_classify_status(GR_OP_DISPATCH, 0, 0));
@@ -313,14 +360,26 @@ static void end_batch(struct gr_engine *e, unsigned missing)
     e->b.n = 0;
 }
 
-static unsigned batch_size(const struct gr_engine *e)
+static unsigned batch_size(const struct gr_engine *e, uint32_t wi)
 {
     unsigned k = e->cfg.max_k;
     if (e->fallback_left)
         k = 1;
-    if (k > e->q_len)
-        k = e->q_len;
+    if (k > e->w[wi].len)
+        k = e->w[wi].len;
     return k;
+}
+
+/* Round-robin: the next worker after the last served one that has queued jobs. */
+static uint32_t pick_worker(const struct gr_engine *e)
+{
+    uint32_t i;
+    for (i = 0; i < e->cfg.workers; i++) {
+        uint32_t wi = (e->rr + i) % e->cfg.workers;
+        if (e->w[wi].len)
+            return wi;
+    }
+    return 0;
 }
 
 static int start_batch(struct gr_engine *e, uint64_t now_us)
@@ -328,7 +387,8 @@ static int start_batch(struct gr_engine *e, uint64_t now_us)
     struct gr_member m[GR_K_MAX];
     struct gr_ticket *t[GR_K_MAX];
     unsigned n, i;
-    uint32_t frame;
+    uint32_t frame, wi = 0;
+    struct gr_worker *w;
     if (e->warm_left) {
         /* warm-up: internal K=1 throwaway dispatches before any client job (N5) */
         t[0] = gr_ticket_issue(&e->tickets, 0, WARM_PAYLOAD ^ (e->warm_left << 8));
@@ -337,21 +397,23 @@ static int start_batch(struct gr_engine *e, uint64_t now_us)
         t[0]->flags |= GR_REAP_F_WARMUP;
         n = 1;
     } else {
-        n = batch_size(e);
+        wi = pick_worker(e);
+        n = batch_size(e, wi);
         if (!n)
             return 0;
         for (i = 0; i < n; i++)
-            t[i] = gr_ticket_find(&e->tickets, e->q[(e->q_head + i) % GR_QUEUE_CAP]);
+            t[i] = gr_ticket_find(&e->tickets, e->w[wi].q[(e->w[wi].head + i) % GR_QUEUE_CAP]);
     }
+    w = &e->w[wi];
     if (gr_hw_ring_free(e->v) < n) {
         e->publish_stalled = 1;
         goto undo;
     }
-    frame = e->win_next % e->cfg.win_frames;
+    frame = w->win_next % e->cfg.win_frames;
     for (i = 0; i < n; i++) {
-        m[i].win_off = e->cfg.win_first + (frame * e->cfg.max_k + i) * e->cfg.win_stride;
-        m[i].qmd_slot = e->cfg.qmd_first + (e->qmd_next + i) % e->cfg.qmd_count;
-        m[i].comp_slot = e->cfg.comp_first + (e->comp_next + i) % e->cfg.comp_count;
+        m[i].win_off = w->win_first + (frame * e->cfg.max_k + i) * e->cfg.win_stride;
+        m[i].qmd_slot = w->qmd_first + (w->qmd_next + i) % w->qmd_count;
+        m[i].comp_slot = w->comp_first + (w->comp_next + i) % w->comp_count;
         m[i].payload = t[i]->payload;
     }
     if (e->v->sync)
@@ -362,14 +424,17 @@ static int start_batch(struct gr_engine *e, uint64_t now_us)
         goto undo;
     }
     e->publish_stalled = 0;
-    e->win_next++;
-    e->qmd_next = (e->qmd_next + n) % e->cfg.qmd_count;
-    e->comp_next = (e->comp_next + n) % e->cfg.comp_count;
-    if (e->warm_left)
+    w->win_next++;
+    w->qmd_next = (w->qmd_next + n) % w->qmd_count;
+    w->comp_next = (w->comp_next + n) % w->comp_count;
+    w->bells++;
+    if (e->warm_left) {
         e->warm_left--;
-    else
+    } else {
         for (i = 0; i < n; i++)
-            q_pop(e);
+            q_pop(e, wi);
+        e->rr = (wi + 1) % e->cfg.workers;
+    }
     if (e->fallback_left && n == 1)
         e->fallback_left--;
     for (i = 0; i < n; i++) {
@@ -378,10 +443,12 @@ static int start_batch(struct gr_engine *e, uint64_t now_us)
         t[i]->qmd_slot = m[i].qmd_slot;
         t[i]->comp_va = gr_hw_comp_va(e->v, m[i].comp_slot);
         t[i]->t_bell_us = now_us;
+        t[i]->worker = wi;
         e->b.id[i] = t[i]->id;
         e->b.fin[i] = 0;
     }
     e->b.n = n;
+    e->b.worker = wi;
     e->b.qd_err = 0;
     e->b.t_bell_us = e->b.t_last_poll_us = now_us;
     e->batches++;

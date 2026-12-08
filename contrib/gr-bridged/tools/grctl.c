@@ -50,6 +50,9 @@ static void print_status(const struct gr_status_rep *s)
            s->lat_p99_us, s->lat_max_us, s->warmup_done, (unsigned long long)s->uptime_ms);
     printf("short_batches=%llu get_mismatch=%llu fallback_left=%u\n", (unsigned long long)s->short_batches,
            (unsigned long long)s->get_mismatch, s->fallback_left);
+    for (i = 0; i < (int)s->workers && i < 8; i++)
+        printf("%sworker%d_completed=%llu", i ? " " : "", i, (unsigned long long)s->worker_completed[i]);
+    printf("\n");
 }
 
 static int reap_wait(int fd, uint32_t t, struct gr_reap_rep *r)

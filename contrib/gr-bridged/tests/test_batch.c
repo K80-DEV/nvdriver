@@ -213,14 +213,14 @@ int main(void)
     {
         uint32_t last_off = 0xffffffffu;
         for (cyc = 0; cyc < 6; cyc++) {
-            uint32_t frame = E.win_next % E.cfg.win_frames;
+            uint32_t frame = E.w[0].win_next % E.cfg.win_frames;
             uint32_t off = E.cfg.win_first + frame * E.cfg.max_k * E.cfg.win_stride;
             CHECK(off != last_off);
             last_off = off;
             CHECK_EQ(gr_engine_submit(&E, 1, GR_KIND_PROBE, 0x40 + (cyc << 4), 2, &first), GR_RC_OK);
             run();
         }
-        CHECK_EQ(E.win_next, 6);
+        CHECK_EQ(E.w[0].win_next, 6);
     }
     gr_sim_fini(&S);
     TEST_DONE("test_batch");
