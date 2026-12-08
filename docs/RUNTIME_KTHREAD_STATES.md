@@ -27,7 +27,10 @@ Since #513:
 - Do **not** treat "any `D`-state task whose name contains `nvidia`" as a wedge. On a pre-#614 module, that rule fires on every idle GPU. On any tree, it also fires on short, legitimate uninterruptible waits in other nvidia tasks.
 - A useful wedge test, if one is needed:
   1. the task is in `D`;
-  2. its name is **not** `nvidia_rs_rt*`;
+  2. it is **not in the idle park itself**: `nvidia_rs_rt*` tasks are exempt only while `/proc/<pid>/wchan`
+     is `nv_rs_runtime_park_wait`. A runtime thread that received a stop request leaves the park and takes
+     `nv_rs_rm_api_lock()` (`gpu_owner.c:740`); if another task holds `rm_api` it sleeps in `D` under the
+     same `nvidia_rs_rt*` name, and that wait **is** a wedge candidate;
   3. `/proc/<pid>/wchan` and `/proc/<pid>/stack` (root) stay unchanged over a grace period of tens of seconds.
 
   Record the stack before acting on it.
