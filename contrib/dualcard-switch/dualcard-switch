@@ -1,0 +1,190 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# dualcard-switch: driver-state switcher for a two-card host (one production card, one lab card).
+# v0.2: real `patched-open` and its mirror `restore` (backlog M8); status/snapshot/open-on as v0.1.
+#
+#   dualcard-switch [--dry-run] status | snapshot [TAG] | plan patched-open|restore
+#   dualcard-switch [--dry-run] patched-open [--with-strata-stop]
+#   dualcard-switch [--dry-run] restore
+#
+# --dry-run (or `plan`) prints the step table and changes nothing. Root-only otherwise.
+# Never resets a GPU (no sysfs reset/remove, no setpci): only unbind/bind via driver_override.
+# Host specifics live in $DCS_CONF (default /etc/dualcard-switch.conf); see dualcard-switch.conf.example.
+set -u -o pipefail
+
+DCS_CONF=${DCS_CONF:-/etc/dualcard-switch.conf}
+# ---- defaults (override in $DCS_CONF) ----
+BDIR=/var/lib/dualcard
+LOG=$BDIR/SWITCH-LOG.md
+PROD_BDF=0000:04:00.0          # production card (stays on nvidia in both modes)
+LAB_BDF=0000:83:00.0           # lab card
+LAB_RESTORE_DRIVER=vfio-pci    # where `restore` leaves the lab card (vfio-pci or nvidia)
+P2P_TREE=                      # patched module tree (geforce-dynbar1-p2p checkout)
+P2P_LOAD=                      # its load script (insmod with per-device options)
+P2P_ROLLBACK=                  # its rollback script (back to the stock packaged modules)
+PATCHED_VERSION=615.71.09      # modinfo version the patched build must report
+STOCK_VERSION=595.104.02       # driver_version nvidia-smi must report after restore
+STRATA_UNIT=strata-throne.service
+STRATA_MATCH='strata --serve'  # pgrep -f pattern of the engine
+PERSISTENCED_UNIT=nvidia-persistenced.service
+STOP_GRACE=20                  # seconds for the engine to exit after its unit stops
+SMI_TIMEOUT=20
+SYSFS=${SYSFS:-/sys}
+TAINT_FILE=${TAINT_FILE:-/proc/sys/kernel/tainted}
+# shellcheck source=/dev/null
+[ -r "$DCS_CONF" ] && . "$DCS_CONF"
+
+DRY=0
+STEPN=0
+ts() { date -u +"%Y-%m-%dT%H:%M:%SZ"; }
+say() { printf '%s\n' "$*"; }
+die() { say "ERROR: $*" >&2; log "FAIL: $*"; exit 1; }
+log() { [ "$DRY" = 1 ] && return 0; mkdir -p "$(dirname "$LOG")"; printf -- '- %s %s\n' "$(ts)" "$*" >> "$LOG"; }
+
+# step NAME -- CMD...   : run (or, dry-run, print) one mutating step; abort on failure.
+step() {
+    local name=$1; shift; [ "${1:-}" = -- ] && shift
+    STEPN=$((STEPN + 1))
+    if [ "$DRY" = 1 ]; then printf '| %2d | %-34s | %s |\n' "$STEPN" "$name" "$*"; return 0; fi
+    say "[$STEPN] $name"
+    if "$@"; then log "ok [$STEPN] $name"; else die "step $STEPN '$name' failed ($*)"; fi
+}
+table_head() { [ "$DRY" = 1 ] && { say "| #  | step                               | command |"; say "|----|------------------------------------|---------|"; }; return 0; }
+
+driver_of() { local l="$SYSFS/bus/pci/devices/$1/driver"; [ -L "$l" ] && basename "$(readlink "$l")" || echo none; }
+strata_alive() { pgrep -f "$STRATA_MATCH" > /dev/null 2>&1; }
+taint() { cat "$TAINT_FILE" 2>/dev/null || echo 0; }
+
+snap() {
+    local tag=$1 f
+    mkdir -p "$BDIR/backups"
+    f=$BDIR/backups/pre-$tag-$(date -u +%Y%m%dT%H%M%SZ).txt
+    { echo "# snapshot $(ts) mode=$tag"; lspci -nnk -s "$PROD_BDF"; lspci -nnk -s "$LAB_BDF"
+      lsmod | grep -E '^(nvidia|vfio)' || true
+      timeout "$SMI_TIMEOUT" nvidia-smi --query-gpu=pci.bus_id,name,driver_version --format=csv,noheader 2>/dev/null || true
+      systemctl is-active "$STRATA_UNIT" "$PERSISTENCED_UNIT" 2>/dev/null || true
+      echo "taint=$(taint)"; } > "$f"
+    say "snapshot $(sha256sum "$f")"
+    log "snapshot $tag $(sha256sum "$f" | cut -c1-16)"
+}
+
+status() {
+    say "== $(ts) dualcard status =="
+    say "strata: $(systemctl is-active "$STRATA_UNIT" 2>/dev/null) engine_pid=$(pgrep -f "$STRATA_MATCH" | head -1)"
+    say "persistenced: $(systemctl is-active "$PERSISTENCED_UNIT" 2>/dev/null)"
+    say "prod $PROD_BDF -> $(driver_of "$PROD_BDF")"
+    say "lab  $LAB_BDF -> $(driver_of "$LAB_BDF")"
+    say "nvidia modules: $(lsmod | grep -cE '^nvidia') vfio: $(lsmod | grep -cE '^vfio') taint=$(taint)"
+}
+
+# ---- building blocks (each returns non-zero on failure) ----
+need_conf() { local v; for v in "$@"; do [ -n "${!v}" ] || die "$v is not set (edit $DCS_CONF)"; done; }
+
+verify_patched_modules() {
+    local ko=$P2P_TREE/kernel-open/nvidia.ko v
+    if [ ! -f "$ko" ]; then (cd "$P2P_TREE" && make -j"$(nproc)" modules) || return 1; fi
+    v=$(modinfo -F version "$ko") || return 1
+    [ "$v" = "$PATCHED_VERSION" ] || { say "patched nvidia.ko reports $v, want $PATCHED_VERSION"; return 1; }
+    (cd "$P2P_TREE/kernel-open" && sha256sum ./*.ko) > "$BDIR/patched-ko.sha256"
+    log "patched modules $(sha256sum "$BDIR/patched-ko.sha256" | cut -c1-16) version $v"
+}
+
+stop_strata() {
+    systemctl stop "$STRATA_UNIT" || return 1
+    local i=0
+    while strata_alive; do
+        i=$((i + 1)); [ $i -le "$STOP_GRACE" ] || { say "engine still alive ${STOP_GRACE}s after unit stop"; return 1; }
+        sleep 1
+    done
+}
+
+# All sysfs writes go through here (DCS_SYSFS_HOOK lets the offline tests emulate the kernel).
+sysfs_write() { if [ -n "${DCS_SYSFS_HOOK:-}" ]; then "$DCS_SYSFS_HOOK" "$1" "$2"; else printf '%s\n' "$2" > "$1"; fi; }
+unbind() { local d=$1 drv; drv=$(driver_of "$d"); [ "$drv" = none ] && return 0
+           sysfs_write "$SYSFS/bus/pci/devices/$d/driver/unbind" "$d"; }
+bind_to() { local d=$1 drv=$2
+            sysfs_write "$SYSFS/bus/pci/devices/$d/driver_override" "$drv" || return 1
+            sysfs_write "$SYSFS/bus/pci/drivers_probe" "$d" 2>/dev/null || true
+            [ "$(driver_of "$d")" = "$drv" ] || { say "$d bound to $(driver_of "$d"), want $drv"; return 1; }; }
+unload_nvidia_stack() { local m; for m in nvidia_drm nvidia_modeset nvidia_uvm nvidia_peermem nvidia; do
+                            if lsmod | grep -qE "^$m "; then rmmod "$m" || return 1; fi; done; }
+
+# health gate: both cards answer nvidia-smi with the expected version, no new oops/die taint,
+# no Xid/AER/init-failure line since the gate's baseline.
+gate_base() { GATE_TAINT=$(taint); GATE_KLOG=$(dmesg 2>/dev/null | wc -l); }
+health_gate() {
+    local want=$1 lab_drv=$2 out n=0 bad
+    out=$(timeout "$SMI_TIMEOUT" nvidia-smi --query-gpu=pci.bus_id,driver_version --format=csv,noheader) || {
+        say "nvidia-smi failed or timed out"; return 1; }
+    grep -qi "${PROD_BDF#0000:}.*, $want" <<< "$out" || { say "prod card not on $want: $out"; return 1; }
+    if [ "$lab_drv" = nvidia ]; then
+        grep -qi "${LAB_BDF#0000:}.*, $want" <<< "$out" || { say "lab card not on $want: $out"; return 1; }
+    fi
+    [ "$(driver_of "$LAB_BDF")" = "$lab_drv" ] || { say "lab card on $(driver_of "$LAB_BDF"), want $lab_drv"; return 1; }
+    [ $(( $(taint) & 128 )) -eq $(( GATE_TAINT & 128 )) ] || { say "kernel taint gained D (oops/die)"; return 1; }
+    n=$(dmesg 2>/dev/null | wc -l)
+    bad=$(dmesg 2>/dev/null | tail -n $((n - GATE_KLOG > 0 ? n - GATE_KLOG : 0)) |
+          grep -E 'NVRM: Xid|AER:.*(Uncorrected|Fatal)|RmInitAdapter failed|GPU has fallen off' || true)
+    [ -z "$bad" ] || { say "kernel log since gate baseline:"; say "$bad"; return 1; }
+    log "health gate ok driver=$want lab=$lab_drv"
+}
+
+engine_up() { local i=0; while ! strata_alive; do i=$((i + 1)); [ $i -le 120 ] || return 1; sleep 1; done; }
+
+# ---- modes ----
+patched_open() {
+    local force=0
+    [ "${1:-}" = --with-strata-stop ] && force=1
+    need_conf P2P_TREE P2P_LOAD P2P_ROLLBACK
+    table_head
+    [ "$DRY" = 1 ] || { [ "$(id -u)" = 0 ] || die "root only"; snap patched-open; }
+    if strata_alive && [ $force = 0 ]; then die "REFUSE: strata engine alive (use --with-strata-stop)"; fi
+    [ "$DRY" = 1 ] || { log "patched-open begin force=$force"; gate_base; }
+    step "build/verify patched modules ($PATCHED_VERSION)" -- verify_patched_modules
+    step "stop $STRATA_UNIT (engine exits)" -- stop_strata
+    step "stop $PERSISTENCED_UNIT" -- systemctl stop "$PERSISTENCED_UNIT"
+    step "unbind lab card $LAB_BDF" -- unbind "$LAB_BDF"
+    step "unbind prod card $PROD_BDF" -- unbind "$PROD_BDF"
+    step "unload stock nvidia stack" -- unload_nvidia_stack
+    step "load patched stack (per-device opts)" -- "$P2P_LOAD"
+    step "bind prod card to nvidia" -- bind_to "$PROD_BDF" nvidia
+    step "bind lab card to nvidia" -- bind_to "$LAB_BDF" nvidia
+    step "health gate ($PATCHED_VERSION, both cards)" -- health_gate "$PATCHED_VERSION" nvidia
+    [ "$DRY" = 1 ] && { say; say "(dry run: nothing changed; rollback if a step fails: dualcard-switch restore)"; return 0; }
+    log "patched-open complete"
+    status
+}
+
+restore() {
+    need_conf P2P_ROLLBACK
+    table_head
+    [ "$DRY" = 1 ] || { [ "$(id -u)" = 0 ] || die "root only"; snap restore; log "restore begin"; gate_base; }
+    # S14 restore checklist (as practised 2026-12-05 22:2xZ, SWITCH-LOG): rollback -> stock
+    # verified -> persistenced -> throne -> engine up -> health gate.
+    step "stop $STRATA_UNIT if running" -- stop_strata
+    step "rollback to stock modules" -- "$P2P_ROLLBACK" --yes
+    step "bind prod card to nvidia" -- bind_to "$PROD_BDF" nvidia
+    step "bind lab card to $LAB_RESTORE_DRIVER" -- bind_lab_restore
+    step "unmask+start $PERSISTENCED_UNIT" -- start_persistenced
+    step "enable --now $STRATA_UNIT" -- systemctl enable --now "$STRATA_UNIT"
+    step "engine process up (<=120 s)" -- engine_up
+    step "health gate ($STOCK_VERSION, prod card)" -- health_gate "$STOCK_VERSION" "$LAB_RESTORE_DRIVER"
+    [ "$DRY" = 1 ] && { say; say "(dry run: nothing changed)"; return 0; }
+    log "restore complete"
+    status
+}
+bind_lab_restore() { [ "$(driver_of "$LAB_BDF")" = "$LAB_RESTORE_DRIVER" ] && return 0
+                     unbind "$LAB_BDF" && bind_to "$LAB_BDF" "$LAB_RESTORE_DRIVER"; }
+start_persistenced() { systemctl unmask "$PERSISTENCED_UNIT" && systemctl start "$PERSISTENCED_UNIT"; }
+
+[ "${1:-}" = --dry-run ] && { DRY=1; shift; }
+case "${1:-help}" in
+status) status ;;
+snapshot) snap "${2:-manual}" ;;
+plan) DRY=1; shift; case "${1:-}" in patched-open) shift; patched_open "$@" ;; restore) restore ;;
+                       *) die "plan patched-open|restore" ;; esac ;;
+patched-open) shift; patched_open "$@" ;;
+restore) restore ;;
+open-on|nvidia-rs) die "'$1' is the v0.1 stub; not part of v0.2 (see README)" ;;
+help | *) sed -n '3,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

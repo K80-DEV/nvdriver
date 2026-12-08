@@ -1,0 +1,15 @@
+# /etc/dualcard-switch.conf: host specifics for dualcard-switch v0.2 (sourced by bash).
+# No credentials belong in this file or in the switch log.
+BDIR=/var/lib/dualcard
+LOG=$BDIR/SWITCH-LOG.md
+PROD_BDF=0000:04:00.0
+LAB_BDF=0000:83:00.0
+LAB_RESTORE_DRIVER=vfio-pci
+P2P_TREE=/opt/src/geforce-dynbar1-p2p
+P2P_LOAD=$P2P_TREE/p2p-load.sh
+P2P_ROLLBACK=$P2P_TREE/contrib/p2p-rollback.sh
+PATCHED_VERSION=615.71.09
+STOCK_VERSION=595.104.02
+STRATA_UNIT=strata-throne.service
+STRATA_MATCH='strata --serve'
+PERSISTENCED_UNIT=nvidia-persistenced.service
