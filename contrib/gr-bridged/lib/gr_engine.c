@@ -9,7 +9,7 @@
 void gr_engine_cfg_defaults(struct gr_engine_cfg *c)
 {
     memset(c, 0, sizeof *c);
-    c->max_k = 1;
+    c->max_k = 2; /* K=2 is the silicon-certified batch (probe74 arm C, 20/20); K=4 is offline-only */
     c->poll_ms = 50;
     c->watch_ms = 12000; /* probe74: 120 passes x 100 ms */
     c->grace_ms = 8000;  /* probe70 grace */
@@ -27,8 +27,8 @@ void gr_engine_cfg_defaults(struct gr_engine_cfg *c)
 const char *gr_engine_cfg_check(const struct gr_engine_cfg *c, const struct gr_hw_view *v)
 {
     uint64_t arena;
-    if (c->max_k != 1)
-        return "max_k must be 1 (batching lands with M2)";
+    if (c->max_k < 1 || c->max_k > GR_K_MAX)
+        return "max_k must be 1..4";
     if (c->poll_ms < 1 || c->poll_ms > 1000)
         return "poll_ms must be 1..1000";
     if (c->watch_ms < c->poll_ms)
@@ -231,6 +231,9 @@ void gr_engine_status(const struct gr_engine *e, uint64_t now_us, struct gr_stat
     r->lat_max_us = e->lat_max;
     r->warmup_done = e->cfg.warmup - e->warm_left;
     r->uptime_ms = (now_us - e->t_start_us) / 1000;
+    r->short_batches = e->short_batches;
+    r->get_mismatch = e->get_mismatch;
+    r->fallback_left = e->fallback_left;
 }
 
 void gr_engine_health(const struct gr_engine *e, uint64_t now_us, struct gr_health_rep *r)
@@ -287,6 +290,8 @@ static unsigned poll_batch(struct gr_engine *e, uint64_t now_us, int late)
         if (gr_hw_read_comp(e->v, t->comp_slot) == (uint64_t)t->payload) {
             e->b.fin[i] = 1;
             finish_member(e, t, now_us, late);
+            if (late)
+                e->b.qd_err = 1;
         } else {
             left++;
         }
@@ -300,7 +305,7 @@ static void end_batch(struct gr_engine *e, unsigned missing)
     uint32_t get_delta = (gr_hw_get(e->v) - e->b.get_pre) & (e->v->ring_entries - 1);
     if (get_delta != e->b.n)
         e->get_mismatch++; /* probe74 GETDELTA == need */
-    if (missing || get_delta != e->b.n) {
+    if (missing || get_delta != e->b.n || e->b.qd_err) {
         e->short_batches++;
         if (e->b.n > 1)
             e->fallback_left = e->cfg.fallback_batches;
@@ -372,6 +377,7 @@ static int start_batch(struct gr_engine *e, uint64_t now_us)
         e->b.fin[i] = 0;
     }
     e->b.n = n;
+    e->b.qd_err = 0;
     e->b.t_bell_us = e->b.t_last_poll_us = now_us;
     e->batches++;
     e->bells++;

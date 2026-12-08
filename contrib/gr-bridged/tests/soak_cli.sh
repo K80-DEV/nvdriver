@@ -8,18 +8,22 @@ D=$(mktemp -d)
 trap 'kill $PID 2>/dev/null || true; rm -rf "$D"' EXIT
 SOCK=$D/control.sock
 LOCK=$D/engine.lock
-"$B/grd-sim" --socket="$SOCK" --lock="$LOCK" --poll-ms=1 --sim-latency-us=500 2>"$D/grd.log" &
+"$B/grd-sim" --socket="$SOCK" --lock="$LOCK" --max-k=4 --poll-ms=1 --sim-latency-us=500 2>"$D/grd.log" &
 PID=$!
 i=0
 while [ ! -S "$SOCK" ]; do i=$((i + 1)); [ $i -lt 200 ] || { cat "$D/grd.log"; exit 1; }; sleep 0.05; done
 "$B/grctl" -s "$SOCK" raw 0x99 | grep -q 'rc=unknown-verb'
 "$B/grctl" -s "$SOCK" soak 200 1 | tee "$D/soak.out"
 grep -q 'done=200 lost_declared=0 undeclared=0' "$D/soak.out"
+"$B/grctl" -s "$SOCK" soak 50 4 | tee "$D/soak4.out" # M2: K=4 batches through the socket
+grep -q 'k=4 done=200 lost_declared=0 undeclared=0' "$D/soak4.out"
+GRCTL="$B/grctl" sh tools/accept_batch.sh -s "$SOCK" 1 2 4 | tail -1
 "$B/grctl" -s "$SOCK" raw 0x1234 | grep -q 'rc=unknown-verb'
 "$B/grctl" -s "$SOCK" status > "$D/status.out"
 grep -q 'estate=run' "$D/status.out"
 grep -q 'unknown_verbs=2' "$D/status.out"
-grep -q 'completed=203' "$D/status.out" # 200 + 3 warm-up
+grep -q 'completed=1453' "$D/status.out" # 200 + 50x4 + 3x50x(1+2+4) + 3 warm-up
+grep -q 'max_k=4' "$D/status.out"
 if "$B/grd-sim" --socket="$D/other.sock" --lock="$LOCK" 2>"$D/second.log"; then
     echo "FAIL: second engine owner was allowed"; exit 1
 fi

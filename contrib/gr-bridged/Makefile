@@ -6,7 +6,7 @@ CFLAGS += -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2
 BUILD ?= build
 LIB_SRCS := lib/gr_taxonomy.c lib/gr_proto.c lib/gr_tickets.c lib/gr_hw.c lib/gr_sim.c \
             lib/gr_engine.c lib/gr_server.c lib/gr_client.c lib/gr_daemon.c
-TESTS := test_taxonomy test_proto test_engine test_server
+TESTS := test_taxonomy test_proto test_engine test_server test_batch
 BINS := $(BUILD)/grd-sim $(BUILD)/grctl
 TEST_LDLIBS := -lpthread
 

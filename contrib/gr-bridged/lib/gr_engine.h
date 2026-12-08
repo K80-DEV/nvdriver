@@ -43,6 +43,7 @@ struct gr_engine {
         int fin[GR_K_MAX];
         uint64_t t_bell_us, t_last_poll_us;
         uint32_t get_pre;
+        int qd_err; /* a member was late (RAWMISS) or missing: queue-depth error */
     } b;
     uint32_t estate;
     uint32_t qmd_next, comp_next, win_next;

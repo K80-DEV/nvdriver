@@ -105,6 +105,11 @@ struct gr_status_rep {
     uint64_t disp[6];
     uint32_t lat_p50_us, lat_p99_us, lat_max_us, warmup_done;
     uint64_t uptime_ms;
+    /* appended in M2 */
+    uint64_t short_batches; /* groups with a late, missing or GET-delta-mismatched member */
+    uint64_t get_mismatch;  /* groups whose GP_GET advanced by != members (probe74 GETDELTA) */
+    uint32_t fallback_left; /* bells still forced to K=1 after a short group */
+    uint32_t pad0;
 };
 
 struct gr_drain_req {

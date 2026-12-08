@@ -22,6 +22,7 @@ struct gr_sim_fault {
 struct gr_sim_stats {
     uint64_t bells, empty_bells, entries, jobs, landed, dropped;
     uint64_t bad_window, bad_qmd, bad_entry, alias, max_batch;
+    uint64_t bell_k[GR_K_MAX + 1]; /* bells by number of entries they released */
 };
 
 struct gr_sim {

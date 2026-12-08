@@ -169,6 +169,7 @@ static void sim_after_bell(void *ctx)
     v->userd[v->gp_get_off / 4] = s->get;
     if (jobs > s->st.max_batch)
         s->st.max_batch = jobs;
+    s->st.bell_k[jobs <= GR_K_MAX ? jobs : 0]++;
 }
 
 void gr_sim_advance(struct gr_sim *s, uint64_t now_us)

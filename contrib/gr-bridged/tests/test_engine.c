@@ -19,6 +19,7 @@ static void setup(uint32_t warmup, uint64_t lat_us)
     gr_sim_init(&S, lat_us, 0);
     gr_engine_cfg_defaults(&c);
     c.warmup = warmup;
+    c.max_k = 1; /* M1 semantics; batching is covered by test_batch */
     c.poll_ms = 10;
     c.watch_ms = 200;
     c.grace_ms = 100;
