@@ -2536,6 +2536,60 @@ fn pci_info_v2_class_words_follow_probe_class() {
     );
 }
 
+/// Sends `0x20801357` (`_nv058241rm`, 4 bytes) to a fresh subdevice of a GPU with
+/// the given PCI device id and returns `(status, reply)`. Modelled on
+/// `ecc_status_reply`; the boot0 value is harness scaffolding only — the patched
+/// arm gates on the PCI device id alone.
+fn fb_1357_reply(boot0: u32, device_id: u16) -> (u32, Vec<u8>) {
+    let mut node = Box::new(Node::new());
+    let mut g = v100(0);
+    g.card.pci_info.device_id = device_id;
+    let facts = GpuFacts::new(boot0, (u32::from(device_id) << 16) | 0x10de, 0, 0xa1);
+    g.facts = Some(facts);
+    node.gpus.add(g).unwrap();
+    node.gpu_open(0).unwrap();
+    let who = caller(0, true, 1);
+    let client = root(&mut node, &who);
+    let block = device_block(client);
+    let (st, device) = alloc(&mut node, &who, client, CLASS_DEVICE, &block);
+    assert_eq!(st, 0);
+    let (st, subdev) = alloc(&mut node, &who, device, CLASS_SUBDEVICE, &[0; 4]);
+    assert_eq!(st, 0);
+    let mut params = std::vec![0u8; 4];
+    let mut req = [0u8; 32];
+    req[0..4].copy_from_slice(&client.to_le_bytes());
+    req[4..8].copy_from_slice(&subdev.to_le_bytes());
+    req[8..12].copy_from_slice(&crate::rmapi::ctrl_ext3::CMD_FB_1357.to_le_bytes());
+    req[16..24].copy_from_slice(&0x2000u64.to_le_bytes());
+    req[24..28].copy_from_slice(&(params.len() as u32).to_le_bytes());
+    let call = Call {
+        caller: who,
+        escape: escape::RM_CONTROL,
+        control_node: true,
+    };
+    let (rc, top) = escape_call(&mut node, &call, &req, &mut params);
+    assert_eq!(rc, 0);
+    (word(&top, 28), params)
+}
+
+/// `0x20801357` on the captured GA104/TU104GL boards answers OK + four zero bytes
+/// (stock 595.104.02, captured 2026-12-11); every other board keeps the extended
+/// batch's NOT_SUPPORTED (GV100 REA; stock-580 recorded 0x56 on GP102, #371).
+#[test]
+fn fb_1357_captured_boards_answer_ok_zeros() {
+    for (boot0, device_id) in [
+        (0x1320_00a1u32, 0x2484u16), // GA104 (RTX 3070) — captured
+        (0x1320_00a1, 0x1eb1),       // TU104GL (Quadro RTX 4000) — captured
+    ] {
+        let (st, reply) = fb_1357_reply(boot0, device_id);
+        assert_eq!(st, 0x0, "device {device_id:#x}");
+        assert!(reply.iter().all(|&b| b == 0), "device {device_id:#x}");
+    }
+    // Control board (GP102, the #371 board): NOT_SUPPORTED unchanged.
+    let (st, _) = fb_1357_reply(0x1320_00a1, 0x1b06);
+    assert_eq!(st, 0x56);
+}
+
 /// Sends `0x2080012f` (`GPU_QUERY_ECC_STATUS`, 1464 bytes, zero-filled as libcuda does) to
 /// a fresh subdevice of the GPU described by `facts` and returns `(status, reply)`.
 fn ecc_status_reply(boot0: u32, device_id: u16, set: impl FnOnce(&mut GpuFacts)) -> (u32, Vec<u8>) {
@@ -3197,14 +3251,51 @@ fn nvml_complete_parity_controls() {
     let mut part = [0u8; 16];
     assert_eq!(nvml_ctrl::gpu_part_number(0x1db5, &mut part), status::OK);
     assert_eq!(u32::from_le_bytes(part[0..4].try_into().unwrap()), 0x1db5);
+    let dev_id = (0x1db5u32 << 16) | 0x10de;
     let mut objv = [b'E', b'C', b'C', 0, 0];
-    assert_eq!(nvml_ctrl::gpu_inforom_object_version(&mut objv), status::OK);
+    assert_eq!(
+        nvml_ctrl::gpu_inforom_object_version(&mut objv, dev_id),
+        status::OK
+    );
     assert_eq!((objv[3], objv[4]), (5, 0));
     let mut pwrv = [b'P', b'W', b'R', 0, 0];
     assert_eq!(
-        nvml_ctrl::gpu_inforom_object_version(&mut pwrv),
+        nvml_ctrl::gpu_inforom_object_version(&mut pwrv, dev_id),
         status::OBJECT_NOT_FOUND
     );
+    // Captured stock 595.104.02 answers on GA104 (0x2484) / TU104GL (0x1eb1):
+    // OBD per board, PWR/CFG/EEN/PBL OK+0.0; the ECC tag was not queried in the
+    // captures and keeps its prior answer; unknown tags still OBJECT_NOT_FOUND.
+    for (dev, obd) in [
+        ((0x2484u32 << 16) | 0x10de, (2u8, 0u8)),
+        ((0x1eb1u32 << 16) | 0x10de, (1u8, 1u8)),
+    ] {
+        for tag in [*b"PWR", *b"CFG", *b"EEN", *b"PBL"] {
+            let mut v = [tag[0], tag[1], tag[2], 0xff, 0xff];
+            assert_eq!(
+                nvml_ctrl::gpu_inforom_object_version(&mut v, dev),
+                status::OK
+            );
+            assert_eq!((v[3], v[4]), (0, 0));
+        }
+        let mut v = [b'O', b'B', b'D', 0xff, 0xff];
+        assert_eq!(
+            nvml_ctrl::gpu_inforom_object_version(&mut v, dev),
+            status::OK
+        );
+        assert_eq!((v[3], v[4]), obd);
+        let mut v = [b'E', b'C', b'C', 0xff, 0xff];
+        assert_eq!(
+            nvml_ctrl::gpu_inforom_object_version(&mut v, dev),
+            status::OK
+        );
+        assert_eq!((v[3], v[4]), (5, 0));
+        let mut v = [b'Z', b'Z', b'Z', 0xff, 0xff];
+        assert_eq!(
+            nvml_ctrl::gpu_inforom_object_version(&mut v, dev),
+            status::OBJECT_NOT_FOUND
+        );
+    }
 
     // 9. Accounting state (0x00000b02)
     struct OneGpu;

@@ -859,12 +859,39 @@ pub fn gpu_inforom_image_version(params: &mut [u8]) -> NvStatus {
 
 /// 0x2080014b `_nv057819rm` -> `_nv037095rm` (`NV2080_CTRL_CMD_GPU_GET_INFOROM_OBJECT_VERSION`,
 /// 5 bytes: `[type0, type1, type2, major, minor]`).
+///
+/// `pci_device_id` selects board-captured stock answers. GA104 (GeForce RTX 3070,
+/// `0x2484`) and TU104GL (Quadro RTX 4000, `0x1eb1`) were recorded against stock
+/// 595.104.02 on 2026-12-11 (`tools/ioctl_capture`, both dies): every queried object
+/// answers OK — OBD 2.0 on GA104 / 1.1 on TU104GL, PWR/CFG/EEN/PBL 0.0. The single
+/// table below has P100/GP102-era provenance and answers OBJECT_NOT_FOUND for
+/// PWR/CFG plus wrong versions for EEN/PBL on those boards. The durable fix reads
+/// the board's real InfoROM (the `gp100_inforom` pattern); until then the captured
+/// boards get their captured answers and every other device keeps the prior table.
 #[inline(never)]
-pub fn gpu_inforom_object_version(params: &mut [u8]) -> NvStatus {
+pub fn gpu_inforom_object_version(params: &mut [u8], pci_device_id: u32) -> NvStatus {
     if params.len() < 5 {
         return status::INVALID_PARAM_STRUCT;
     }
     let tag = [params[0], params[1], params[2]];
+    let dev = pci_device_id >> 16;
+    if dev == 0x2484 || dev == 0x1eb1 {
+        let (major, minor) = match &tag {
+            b"OBD" => {
+                if dev == 0x2484 {
+                    (2, 0)
+                } else {
+                    (1, 1)
+                }
+            }
+            b"PWR" | b"CFG" | b"EEN" | b"PBL" => (0, 0),
+            b"ECC" => (5, 0),
+            _ => return status::OBJECT_NOT_FOUND,
+        };
+        params[3] = major;
+        params[4] = minor;
+        return status::OK;
+    }
     let (major, minor) = match &tag {
         b"OBD" => (1, 1),
         b"ECC" => (5, 0),
